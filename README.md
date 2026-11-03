@@ -1,2 +1,57 @@
-# ADX_CoDo
-A private code storing application
+# Backup Codes Vault
+
+A simple desktop app (Electron + React) for storing 2FA/MFA backup codes for
+services like Discord, Uber, GitHub, etc.
+
+## What it does today
+
+- Add a service with an optional account name and a list of backup codes.
+- Copy a code to the clipboard, mark it used (strikethrough), or delete it.
+- Add more codes to an existing service later.
+- Search/filter services by name or account.
+- Data is stored as plain JSON on disk, at Electron's per-OS app data
+  directory (on macOS: `~/Library/Application Support/Backup Codes Vault/vault-data.json`).
+
+This is intentionally minimal. **The codes are stored unencrypted** — treat
+this like a local notes file for now, not a hardened secrets manager.
+
+## Project layout
+
+- `electron/main.cjs` — creates the window, wires up IPC handlers.
+- `electron/preload.cjs` — exposes a safe `window.vault` API to the renderer.
+- `electron/store.cjs` — reads/writes `vault-data.json`. Swap this out later
+  for encrypted storage without touching the UI.
+- `src/vault.js` — adapter the React UI calls. Falls back to `localStorage`
+  when running in a plain browser tab (no Electron), so `npm run dev` alone
+  still works for UI iteration.
+- `src/App.jsx` — the UI (sidebar list + detail/add panel).
+
+## Running it
+
+```bash
+npm install
+npm run electron:dev   # starts Vite + Electron together, with hot reload
+```
+
+`npm run dev` alone starts just the Vite dev server in a regular browser tab
+(using the localStorage fallback) — handy for quick UI tweaks.
+
+## Building a distributable
+
+```bash
+npm run dist
+```
+
+Uses `electron-builder` to produce a `.dmg`/`.zip` under `release/` for
+macOS, or an `.AppImage` for Linux. Must be run on macOS to produce a signed
+`.dmg`; an unsigned build will show a Gatekeeper warning on first launch.
+
+## Ideas for later (not built yet)
+
+- Master password + encrypting `vault-data.json` at rest (e.g. via
+  `keytar`/OS keychain for the key).
+- Edit an existing service's name/account/notes.
+- Import/export (e.g. encrypted backup file, or plain JSON export).
+- Tags/categories, sorting, recently-used codes.
+- Auto-lock after inactivity.
+- Menu bar / tray quick-access.
