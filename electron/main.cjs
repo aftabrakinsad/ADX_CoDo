@@ -20,8 +20,8 @@ function createWindow() {
   const win = new BrowserWindow({
     width: 980,
     height: 640,
-    minWidth: 720,
-    minHeight: 480,
+    minWidth: 360,
+    minHeight: 360,
     titleBarStyle: 'hiddenInset',
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),

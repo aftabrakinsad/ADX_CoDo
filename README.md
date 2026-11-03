@@ -9,6 +9,9 @@ services like Discord, Uber, GitHub, etc.
 - Copy a code to the clipboard, mark it used (strikethrough), or delete it.
 - Add more codes to an existing service later.
 - Search/filter services by name or account.
+- Light/dark mode, icon-only toggle in the sidebar header. Follows your OS
+  preference by default, remembers your choice after that. The window also
+  resizes down to a stacked, single-column layout on narrow widths.
 - Data is stored as plain JSON on disk, at Electron's per-OS app data
   directory (on macOS: `~/Library/Application Support/Backup Codes Vault/vault-data.json`).
 
