@@ -1,0 +1,256 @@
+import { useEffect, useMemo, useState } from 'react'
+import { vault } from './vault'
+import './App.css'
+
+function AddEntryForm({ onCancel, onCreate }) {
+  const [service, setService] = useState('')
+  const [account, setAccount] = useState('')
+  const [notes, setNotes] = useState('')
+  const [codesText, setCodesText] = useState('')
+
+  const handleSubmit = (event) => {
+    event.preventDefault()
+    if (!service.trim()) return
+    const codes = codesText
+      .split('\n')
+      .map((line) => line.trim())
+      .filter(Boolean)
+    onCreate({ service: service.trim(), account: account.trim(), notes: notes.trim(), codes })
+  }
+
+  return (
+    <form className="entry-form" onSubmit={handleSubmit}>
+      <h2>Add service</h2>
+      <label>
+        Service name
+        <input
+          autoFocus
+          value={service}
+          onChange={(e) => setService(e.target.value)}
+          placeholder="Discord, Uber, GitHub..."
+        />
+      </label>
+      <label>
+        Account (optional)
+        <input
+          value={account}
+          onChange={(e) => setAccount(e.target.value)}
+          placeholder="email or username"
+        />
+      </label>
+      <label>
+        Backup codes (one per line)
+        <textarea
+          rows={6}
+          value={codesText}
+          onChange={(e) => setCodesText(e.target.value)}
+          placeholder={'ABCD-1234\nEFGH-5678'}
+        />
+      </label>
+      <label>
+        Notes (optional)
+        <textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
+      </label>
+      <div className="form-actions">
+        <button type="button" className="btn-secondary" onClick={onCancel}>
+          Cancel
+        </button>
+        <button type="submit" className="btn-primary">
+          Save
+        </button>
+      </div>
+    </form>
+  )
+}
+
+function CodeRow({ code, onToggleUsed, onDelete }) {
+  const [copied, setCopied] = useState(false)
+
+  const handleCopy = async () => {
+    await navigator.clipboard.writeText(code.code)
+    setCopied(true)
+    setTimeout(() => setCopied(false), 1200)
+  }
+
+  return (
+    <li className={`code-row ${code.used ? 'used' : ''}`}>
+      <input
+        type="checkbox"
+        checked={code.used}
+        onChange={(e) => onToggleUsed(code.id, e.target.checked)}
+        title="Mark as used"
+      />
+      <span className="code-value">{code.code}</span>
+      <button className="btn-icon" onClick={handleCopy} title="Copy code">
+        {copied ? 'Copied' : 'Copy'}
+      </button>
+      <button className="btn-icon btn-danger" onClick={() => onDelete(code.id)} title="Delete code">
+        ✕
+      </button>
+    </li>
+  )
+}
+
+function EntryDetail({ entry, onDeleteEntry, onAddCode, onToggleCodeUsed, onDeleteCode }) {
+  const [newCode, setNewCode] = useState('')
+
+  const handleAddCode = (event) => {
+    event.preventDefault()
+    if (!newCode.trim()) return
+    onAddCode(entry.id, newCode.trim())
+    setNewCode('')
+  }
+
+  return (
+    <div className="entry-detail">
+      <div className="entry-detail-header">
+        <div>
+          <h2>{entry.service}</h2>
+          {entry.account && <p className="muted">{entry.account}</p>}
+        </div>
+        <button className="btn-secondary btn-danger" onClick={() => onDeleteEntry(entry.id)}>
+          Delete service
+        </button>
+      </div>
+
+      {entry.notes && <p className="entry-notes">{entry.notes}</p>}
+
+      <ul className="code-list">
+        {entry.codes.length === 0 && <li className="muted">No codes saved yet.</li>}
+        {entry.codes.map((code) => (
+          <CodeRow
+            key={code.id}
+            code={code}
+            onToggleUsed={(codeId, used) => onToggleCodeUsed(entry.id, codeId, used)}
+            onDelete={(codeId) => onDeleteCode(entry.id, codeId)}
+          />
+        ))}
+      </ul>
+
+      <form className="add-code-form" onSubmit={handleAddCode}>
+        <input
+          value={newCode}
+          onChange={(e) => setNewCode(e.target.value)}
+          placeholder="Add another code"
+        />
+        <button type="submit" className="btn-secondary">
+          Add
+        </button>
+      </form>
+    </div>
+  )
+}
+
+export default function App() {
+  const [entries, setEntries] = useState([])
+  const [selectedId, setSelectedId] = useState(null)
+  const [search, setSearch] = useState('')
+  const [isAdding, setIsAdding] = useState(false)
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    vault.getEntries().then((loaded) => {
+      setEntries(loaded)
+      setLoading(false)
+    })
+  }, [])
+
+  const filteredEntries = useMemo(() => {
+    const query = search.trim().toLowerCase()
+    if (!query) return entries
+    return entries.filter(
+      (entry) =>
+        entry.service.toLowerCase().includes(query) || entry.account.toLowerCase().includes(query),
+    )
+  }, [entries, search])
+
+  const selectedEntry = entries.find((entry) => entry.id === selectedId) || null
+
+  const refreshEntries = async () => {
+    setEntries(await vault.getEntries())
+  }
+
+  const handleCreateEntry = async (data) => {
+    const entry = await vault.addEntry(data)
+    await refreshEntries()
+    setSelectedId(entry.id)
+    setIsAdding(false)
+  }
+
+  const handleDeleteEntry = async (id) => {
+    if (!confirm('Delete this service and all its backup codes?')) return
+    await vault.deleteEntry(id)
+    if (selectedId === id) setSelectedId(null)
+    await refreshEntries()
+  }
+
+  const handleAddCode = async (entryId, code) => {
+    await vault.addCode(entryId, code)
+    await refreshEntries()
+  }
+
+  const handleToggleCodeUsed = async (entryId, codeId, used) => {
+    await vault.setCodeUsed(entryId, codeId, used)
+    await refreshEntries()
+  }
+
+  const handleDeleteCode = async (entryId, codeId) => {
+    await vault.deleteCode(entryId, codeId)
+    await refreshEntries()
+  }
+
+  return (
+    <div className="app">
+      <aside className="sidebar">
+        <div className="sidebar-header">
+          <input
+            className="search-input"
+            placeholder="Search services..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+          <button className="btn-primary" onClick={() => setIsAdding(true)}>
+            +
+          </button>
+        </div>
+        <ul className="entry-list">
+          {loading && <li className="muted">Loading...</li>}
+          {!loading && filteredEntries.length === 0 && <li className="muted">No services yet.</li>}
+          {filteredEntries.map((entry) => (
+            <li
+              key={entry.id}
+              className={`entry-list-item ${entry.id === selectedId ? 'selected' : ''}`}
+              onClick={() => {
+                setSelectedId(entry.id)
+                setIsAdding(false)
+              }}
+            >
+              <span className="entry-name">{entry.service}</span>
+              <span className="muted entry-count">{entry.codes.length} codes</span>
+            </li>
+          ))}
+        </ul>
+      </aside>
+
+      <main className="content">
+        {isAdding && (
+          <AddEntryForm onCancel={() => setIsAdding(false)} onCreate={handleCreateEntry} />
+        )}
+        {!isAdding && selectedEntry && (
+          <EntryDetail
+            entry={selectedEntry}
+            onDeleteEntry={handleDeleteEntry}
+            onAddCode={handleAddCode}
+            onToggleCodeUsed={handleToggleCodeUsed}
+            onDeleteCode={handleDeleteCode}
+          />
+        )}
+        {!isAdding && !selectedEntry && (
+          <div className="empty-state">
+            <p>Select a service, or add a new one to store its backup codes.</p>
+          </div>
+        )}
+      </main>
+    </div>
+  )
+}
