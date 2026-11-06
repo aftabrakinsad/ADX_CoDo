@@ -13,7 +13,7 @@ function createLocalStorageVault() {
     async getEntries() {
       return read()
     },
-    async addEntry({ service, account, notes, codes }) {
+    async addEntry({ service, account, notes, codes, category }) {
       const entries = read()
       const now = new Date().toISOString()
       const entry = {
@@ -21,6 +21,7 @@ function createLocalStorageVault() {
         service,
         account: account || '',
         notes: notes || '',
+        category: category || 'Backup Codes',
         codes: (codes || []).map((code) => ({ id: crypto.randomUUID(), code, used: false })),
         createdAt: now,
         updatedAt: now,
