@@ -24,7 +24,7 @@ function getEntries() {
   return readAll()
 }
 
-function addEntry({ service, account, notes, codes }) {
+function addEntry({ service, account, notes, codes, category }) {
   const entries = readAll()
   const now = new Date().toISOString()
   const entry = {
@@ -32,6 +32,7 @@ function addEntry({ service, account, notes, codes }) {
     service,
     account: account || '',
     notes: notes || '',
+    category: category || 'Backup Codes',
     codes: (codes || []).map((code) => ({ id: crypto.randomUUID(), code, used: false })),
     createdAt: now,
     updatedAt: now,

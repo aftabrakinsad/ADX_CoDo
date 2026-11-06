@@ -7,8 +7,12 @@ services like Discord, Uber, GitHub, etc.
 
 - Add a service with an optional account name and a list of backup codes.
 - Copy a code to the clipboard, mark it used (strikethrough), or delete it.
-- Add more codes to an existing service later.
+- Add more codes to an existing service later — paste or type several at
+  once (one per line), with a live count of how many you've entered.
 - Search/filter services by name or account.
+- Categorize each service (Backup Codes, Passkeys, Security Keys, Recovery
+  Codes, Other) and filter the sidebar list by category via a dropdown.
+  The list is also sorted by category, then by name.
 - Light/dark mode, icon-only toggle in the sidebar header. Follows your OS
   preference by default, remembers your choice after that. The window also
   resizes down to a stacked, single-column layout on narrow widths.
@@ -55,6 +59,6 @@ macOS, or an `.AppImage` for Linux. Must be run on macOS to produce a signed
   `keytar`/OS keychain for the key).
 - Edit an existing service's name/account/notes.
 - Import/export (e.g. encrypted backup file, or plain JSON export).
-- Tags/categories, sorting, recently-used codes.
+- Custom/user-defined categories, recently-used codes.
 - Auto-lock after inactivity.
 - Menu bar / tray quick-access.

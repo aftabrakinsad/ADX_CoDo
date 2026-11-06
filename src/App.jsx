@@ -3,6 +3,7 @@ import { vault } from './vault'
 import './App.css'
 
 const THEME_KEY = 'backup-codes-vault:theme'
+const CATEGORIES = ['Backup Codes', 'Passkeys', 'Security Keys', 'Recovery Codes', 'Other']
 
 function SunIcon() {
   return (
@@ -38,6 +39,7 @@ function ThemeToggle({ theme, onToggle }) {
 function AddEntryForm({ onCancel, onCreate }) {
   const [service, setService] = useState('')
   const [account, setAccount] = useState('')
+  const [category, setCategory] = useState(CATEGORIES[0])
   const [notes, setNotes] = useState('')
   const [codesText, setCodesText] = useState('')
 
@@ -48,7 +50,13 @@ function AddEntryForm({ onCancel, onCreate }) {
       .split('\n')
       .map((line) => line.trim())
       .filter(Boolean)
-    onCreate({ service: service.trim(), account: account.trim(), notes: notes.trim(), codes })
+    onCreate({
+      service: service.trim(),
+      account: account.trim(),
+      category,
+      notes: notes.trim(),
+      codes,
+    })
   }
 
   return (
@@ -70,6 +78,16 @@ function AddEntryForm({ onCancel, onCreate }) {
           onChange={(e) => setAccount(e.target.value)}
           placeholder="email or username"
         />
+      </label>
+      <label>
+        Category
+        <select value={category} onChange={(e) => setCategory(e.target.value)}>
+          {CATEGORIES.map((option) => (
+            <option key={option} value={option}>
+              {option}
+            </option>
+          ))}
+        </select>
       </label>
       <label>
         Backup codes (one per line)
@@ -124,14 +142,19 @@ function CodeRow({ code, onToggleUsed, onDelete }) {
   )
 }
 
-function EntryDetail({ entry, onDeleteEntry, onAddCode, onToggleCodeUsed, onDeleteCode }) {
-  const [newCode, setNewCode] = useState('')
+function EntryDetail({ entry, onDeleteEntry, onAddCodes, onToggleCodeUsed, onDeleteCode }) {
+  const [codesText, setCodesText] = useState('')
 
-  const handleAddCode = (event) => {
+  const parsedCodes = codesText
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean)
+
+  const handleAddCodes = (event) => {
     event.preventDefault()
-    if (!newCode.trim()) return
-    onAddCode(entry.id, newCode.trim())
-    setNewCode('')
+    if (parsedCodes.length === 0) return
+    onAddCodes(entry.id, parsedCodes)
+    setCodesText('')
   }
 
   return (
@@ -139,7 +162,10 @@ function EntryDetail({ entry, onDeleteEntry, onAddCode, onToggleCodeUsed, onDele
       <div className="entry-detail-header">
         <div>
           <h2>{entry.service}</h2>
-          {entry.account && <p className="muted">{entry.account}</p>}
+          <p className="muted">
+            <span className="category-badge">{entry.category || 'Backup Codes'}</span>
+            {entry.account && ` · ${entry.account}`}
+          </p>
         </div>
         <button className="btn-secondary btn-danger" onClick={() => onDeleteEntry(entry.id)}>
           Delete service
@@ -160,15 +186,24 @@ function EntryDetail({ entry, onDeleteEntry, onAddCode, onToggleCodeUsed, onDele
         ))}
       </ul>
 
-      <form className="add-code-form" onSubmit={handleAddCode}>
-        <input
-          value={newCode}
-          onChange={(e) => setNewCode(e.target.value)}
-          placeholder="Add another code"
+      <form className="add-code-form" onSubmit={handleAddCodes}>
+        <p className="add-code-label">Add codes (one per line, paste or type)</p>
+        <textarea
+          rows={4}
+          value={codesText}
+          onChange={(e) => setCodesText(e.target.value)}
+          placeholder={'ABCD-1234\nEFGH-5678'}
         />
-        <button type="submit" className="btn-secondary">
-          Add
-        </button>
+        <div className="add-code-footer">
+          <span className="muted">
+            {parsedCodes.length === 0
+              ? 'No codes entered yet'
+              : `${parsedCodes.length} code${parsedCodes.length === 1 ? '' : 's'} entered`}
+          </span>
+          <button type="submit" className="btn-secondary" disabled={parsedCodes.length === 0}>
+            Add codes
+          </button>
+        </div>
       </form>
     </div>
   )
@@ -178,6 +213,7 @@ export default function App() {
   const [entries, setEntries] = useState([])
   const [selectedId, setSelectedId] = useState(null)
   const [search, setSearch] = useState('')
+  const [categoryFilter, setCategoryFilter] = useState('All')
   const [isAdding, setIsAdding] = useState(false)
   const [loading, setLoading] = useState(true)
   const [theme, setTheme] = useState(
@@ -200,12 +236,19 @@ export default function App() {
 
   const filteredEntries = useMemo(() => {
     const query = search.trim().toLowerCase()
-    if (!query) return entries
-    return entries.filter(
-      (entry) =>
-        entry.service.toLowerCase().includes(query) || entry.account.toLowerCase().includes(query),
-    )
-  }, [entries, search])
+    return entries
+      .filter((entry) => categoryFilter === 'All' || (entry.category || 'Backup Codes') === categoryFilter)
+      .filter(
+        (entry) =>
+          !query ||
+          entry.service.toLowerCase().includes(query) ||
+          entry.account.toLowerCase().includes(query),
+      )
+      .sort((a, b) => {
+        const categoryCompare = (a.category || 'Backup Codes').localeCompare(b.category || 'Backup Codes')
+        return categoryCompare !== 0 ? categoryCompare : a.service.localeCompare(b.service)
+      })
+  }, [entries, search, categoryFilter])
 
   const selectedEntry = entries.find((entry) => entry.id === selectedId) || null
 
@@ -227,8 +270,10 @@ export default function App() {
     await refreshEntries()
   }
 
-  const handleAddCode = async (entryId, code) => {
-    await vault.addCode(entryId, code)
+  const handleAddCodes = async (entryId, codes) => {
+    for (const code of codes) {
+      await vault.addCode(entryId, code)
+    }
     await refreshEntries()
   }
 
@@ -257,6 +302,21 @@ export default function App() {
           </button>
           <ThemeToggle theme={theme} onToggle={toggleTheme} />
         </div>
+        <div className="sidebar-filter">
+          <select
+            className="category-select"
+            value={categoryFilter}
+            onChange={(e) => setCategoryFilter(e.target.value)}
+            aria-label="Filter by category"
+          >
+            <option value="All">All categories</option>
+            {CATEGORIES.map((option) => (
+              <option key={option} value={option}>
+                {option}
+              </option>
+            ))}
+          </select>
+        </div>
         <ul className="entry-list">
           {loading && <li className="muted">Loading...</li>}
           {!loading && filteredEntries.length === 0 && <li className="muted">No services yet.</li>}
@@ -270,7 +330,10 @@ export default function App() {
               }}
             >
               <span className="entry-name">{entry.service}</span>
-              <span className="muted entry-count">{entry.codes.length} codes</span>
+              <span className="entry-meta">
+                <span className="category-badge">{entry.category || 'Backup Codes'}</span>
+                <span className="muted entry-count">{entry.codes.length} codes</span>
+              </span>
             </li>
           ))}
         </ul>
@@ -284,7 +347,7 @@ export default function App() {
           <EntryDetail
             entry={selectedEntry}
             onDeleteEntry={handleDeleteEntry}
-            onAddCode={handleAddCode}
+            onAddCodes={handleAddCodes}
             onToggleCodeUsed={handleToggleCodeUsed}
             onDeleteCode={handleDeleteCode}
           />
