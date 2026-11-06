@@ -227,6 +227,17 @@
   cursor: not-allowed;
 }
 
+.form-error {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--danger);
+}
+
+.entry-form input.input-error {
+  border-color: var(--danger);
+}
+
 .entry-form {
   max-width: 420px;
   display: flex;

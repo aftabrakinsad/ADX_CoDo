@@ -4,6 +4,10 @@ import './App.css'
 
 const THEME_KEY = 'backup-codes-vault:theme'
 const CATEGORIES = ['Backup Codes', 'Passkeys', 'Security Keys', 'Recovery Codes', 'Other']
+const MAX_SERVICE_LENGTH = 100
+const MAX_ACCOUNT_LENGTH = 200
+const MAX_NOTES_LENGTH = 1000
+const MAX_CODE_LENGTH = 200
 
 function SunIcon() {
   return (
@@ -36,25 +40,68 @@ function ThemeToggle({ theme, onToggle }) {
   )
 }
 
-function AddEntryForm({ onCancel, onCreate }) {
+function AddEntryForm({ onCancel, onCreate, entries }) {
   const [service, setService] = useState('')
   const [account, setAccount] = useState('')
   const [category, setCategory] = useState(CATEGORIES[0])
   const [notes, setNotes] = useState('')
   const [codesText, setCodesText] = useState('')
+  const [error, setError] = useState('')
 
   const handleSubmit = (event) => {
     event.preventDefault()
-    if (!service.trim()) return
-    const codes = codesText
+
+    const trimmedService = service.trim()
+    const trimmedAccount = account.trim()
+    const trimmedNotes = notes.trim()
+
+    if (!trimmedService) {
+      setError('Service name is required.')
+      return
+    }
+    if (trimmedService.length > MAX_SERVICE_LENGTH) {
+      setError(`Service name must be ${MAX_SERVICE_LENGTH} characters or fewer.`)
+      return
+    }
+    if (trimmedAccount.length > MAX_ACCOUNT_LENGTH) {
+      setError(`Account must be ${MAX_ACCOUNT_LENGTH} characters or fewer.`)
+      return
+    }
+    if (trimmedNotes.length > MAX_NOTES_LENGTH) {
+      setError(`Notes must be ${MAX_NOTES_LENGTH} characters or fewer.`)
+      return
+    }
+    const isDuplicate = entries.some(
+      (entry) =>
+        entry.service.trim().toLowerCase() === trimmedService.toLowerCase() &&
+        (entry.account || '').trim().toLowerCase() === trimmedAccount.toLowerCase(),
+    )
+    if (isDuplicate) {
+      setError(
+        trimmedAccount
+          ? `You already have "${trimmedService}" saved for this account.`
+          : `You already have "${trimmedService}" saved. Add an account name to tell them apart.`,
+      )
+      return
+    }
+
+    const lines = codesText
       .split('\n')
       .map((line) => line.trim())
       .filter(Boolean)
+    const tooLongCode = lines.find((line) => line.length > MAX_CODE_LENGTH)
+    if (tooLongCode) {
+      setError(`Each code must be ${MAX_CODE_LENGTH} characters or fewer.`)
+      return
+    }
+    const codes = [...new Set(lines)]
+
+    setError('')
     onCreate({
-      service: service.trim(),
-      account: account.trim(),
+      service: trimmedService,
+      account: trimmedAccount,
       category,
-      notes: notes.trim(),
+      notes: trimmedNotes,
       codes,
     })
   }
@@ -62,13 +109,18 @@ function AddEntryForm({ onCancel, onCreate }) {
   return (
     <form className="entry-form" onSubmit={handleSubmit}>
       <h2>Add service</h2>
+      {error && <p className="form-error">{error}</p>}
       <label>
         Service name
         <input
           autoFocus
           value={service}
-          onChange={(e) => setService(e.target.value)}
+          onChange={(e) => {
+            setService(e.target.value)
+            setError('')
+          }}
           placeholder="Discord, Uber, GitHub..."
+          className={error && !service.trim() ? 'input-error' : ''}
         />
       </label>
       <label>
@@ -144,16 +196,44 @@ function CodeRow({ code, onToggleUsed, onDelete }) {
 
 function EntryDetail({ entry, onDeleteEntry, onAddCodes, onToggleCodeUsed, onDeleteCode }) {
   const [codesText, setCodesText] = useState('')
+  const [error, setError] = useState('')
 
-  const parsedCodes = codesText
-    .split('\n')
-    .map((line) => line.trim())
-    .filter(Boolean)
+  const existingCodes = useMemo(() => new Set(entry.codes.map((c) => c.code)), [entry.codes])
+
+  const { uniqueCodes, duplicateCount } = useMemo(() => {
+    const seen = new Set()
+    const unique = []
+    let duplicates = 0
+    for (const line of codesText.split('\n')) {
+      const trimmed = line.trim()
+      if (!trimmed) continue
+      if (seen.has(trimmed) || existingCodes.has(trimmed)) {
+        duplicates += 1
+        continue
+      }
+      seen.add(trimmed)
+      unique.push(trimmed)
+    }
+    return { uniqueCodes: unique, duplicateCount: duplicates }
+  }, [codesText, existingCodes])
 
   const handleAddCodes = (event) => {
     event.preventDefault()
-    if (parsedCodes.length === 0) return
-    onAddCodes(entry.id, parsedCodes)
+    if (uniqueCodes.length === 0) {
+      setError(
+        duplicateCount > 0
+          ? 'Those codes are already saved for this service.'
+          : 'Enter at least one code.',
+      )
+      return
+    }
+    const tooLongCode = uniqueCodes.find((code) => code.length > MAX_CODE_LENGTH)
+    if (tooLongCode) {
+      setError(`Each code must be ${MAX_CODE_LENGTH} characters or fewer.`)
+      return
+    }
+    setError('')
+    onAddCodes(entry.id, uniqueCodes)
     setCodesText('')
   }
 
@@ -188,19 +268,25 @@ function EntryDetail({ entry, onDeleteEntry, onAddCodes, onToggleCodeUsed, onDel
 
       <form className="add-code-form" onSubmit={handleAddCodes}>
         <p className="add-code-label">Add codes (one per line, paste or type)</p>
+        {error && <p className="form-error">{error}</p>}
         <textarea
           rows={4}
           value={codesText}
-          onChange={(e) => setCodesText(e.target.value)}
+          onChange={(e) => {
+            setCodesText(e.target.value)
+            setError('')
+          }}
           placeholder={'ABCD-1234\nEFGH-5678'}
         />
         <div className="add-code-footer">
           <span className="muted">
-            {parsedCodes.length === 0
+            {uniqueCodes.length === 0
               ? 'No codes entered yet'
-              : `${parsedCodes.length} code${parsedCodes.length === 1 ? '' : 's'} entered`}
+              : `${uniqueCodes.length} code${uniqueCodes.length === 1 ? '' : 's'} entered`}
+            {duplicateCount > 0 &&
+              ` (${duplicateCount} duplicate${duplicateCount === 1 ? '' : 's'} skipped)`}
           </span>
-          <button type="submit" className="btn-secondary" disabled={parsedCodes.length === 0}>
+          <button type="submit" className="btn-secondary" disabled={uniqueCodes.length === 0}>
             Add codes
           </button>
         </div>
@@ -341,7 +427,11 @@ export default function App() {
 
       <main className="content">
         {isAdding && (
-          <AddEntryForm onCancel={() => setIsAdding(false)} onCreate={handleCreateEntry} />
+          <AddEntryForm
+            onCancel={() => setIsAdding(false)}
+            onCreate={handleCreateEntry}
+            entries={entries}
+          />
         )}
         {!isAdding && selectedEntry && (
           <EntryDetail

@@ -18,6 +18,10 @@ services like Discord, Uber, GitHub, etc.
   resizes down to a stacked, single-column layout on narrow widths.
 - Data is stored as plain JSON on disk, at Electron's per-OS app data
   directory (on macOS: `~/Library/Application Support/Backup Codes Vault/vault-data.json`).
+- Form validation: service name is required, name/account/notes/codes have
+  sane length limits, you can't add the same service + account twice, and
+  duplicate codes (within a paste or already saved on that service) are
+  skipped automatically — all with a message explaining why.
 
 This is intentionally minimal. **The codes are stored unencrypted** — treat
 this like a local notes file for now, not a hardened secrets manager.
