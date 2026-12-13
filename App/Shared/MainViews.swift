@@ -1,0 +1,552 @@
+import SecretVaultApple
+import SecretVaultCore
+import SwiftUI
+
+struct MainView: View {
+    @EnvironmentObject var model: AppModel
+    @State private var columns: NavigationSplitViewVisibility = .all
+    @State private var compactColumn: NavigationSplitViewColumn = .content
+
+    var body: some View {
+        NavigationSplitView(columnVisibility: $columns, preferredCompactColumn: $compactColumn) {
+            Sidebar(compactColumn: $compactColumn)
+                .navigationTitle("Secret Vault")
+                .navigationSplitViewColumnWidth(min: 200, ideal: 230, max: 300)
+        } content: {
+            ItemList(compactColumn: $compactColumn)
+                .navigationTitle(model.filterTitle)
+                .navigationSplitViewColumnWidth(min: 240, ideal: 300, max: 420)
+                .searchable(text: $model.searchText, prompt: "Search titles, tags, users")
+        } detail: {
+            NavigationStack {
+                if let id = model.selection, let record = model.records.first(where: { $0.id == id }) {
+                    RecordDetail(record: record)
+                } else {
+                    ContentUnavailableView("Select an item", systemImage: "lock.rectangle.stack",
+                                           description: Text("Choose an item to see its details."))
+                }
+            }
+        }
+        .navigationSplitViewStyle(.balanced)
+        .sheet(item: $model.sheet) { s in
+            Group {
+                switch s {
+                case .edit(let r, let isNew): RecordEditor(original: r, isNew: isNew)
+                case .export: ExportSheet()
+                case .importBackup: ImportSheet()
+                case .settings: SettingsSheet()
+                case .drill: DrillSheet()
+                case .diagnostics: DiagnosticsSheet()
+                }
+            }
+            .modifier(SheetTracking())
+            .environmentObject(model)
+        }
+        .onChange(of: model.selection) { _, sel in
+            if sel != nil { compactColumn = .detail }
+        }
+        .onAppear {
+            #if DEBUG
+            if let demo = model.demo {
+                switch demo.compactColumn {
+                case .sidebar: compactColumn = .sidebar
+                case .content: compactColumn = .content
+                case .detail: compactColumn = .detail
+                }
+            }
+            #endif
+        }
+    }
+}
+
+struct NewItemMenu: View {
+    @EnvironmentObject var model: AppModel
+    var body: some View {
+        Menu {
+            ForEach(SecretKind.allCases) { kind in
+                Button { model.startNewItem(kind) } label: { Label(kind.displayName, systemImage: kind.systemImage) }
+            }
+        } label: {
+            Label("New Item", systemImage: "plus")
+        }
+        .help("Add an item")
+    }
+}
+
+struct BackupBanner: View {
+    @EnvironmentObject var model: AppModel
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Label {
+                Text("Some changes aren't in an encrypted backup yet. If this \(Platform.deviceNoun) is lost, they're gone.")
+                    .fixedSize(horizontal: false, vertical: true)
+            } icon: {
+                Image(systemName: "exclamationmark.arrow.circlepath").foregroundStyle(.orange)
+            }
+            .font(.callout)
+            Button("Export Backup…") { model.sheet = .export }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+        }
+        .padding(.vertical, 4)
+    }
+}
+
+struct Sidebar: View {
+    @EnvironmentObject var model: AppModel
+    @Binding var compactColumn: NavigationSplitViewColumn
+
+    var body: some View {
+        List(selection: Binding<SidebarFilter?>(get: { model.filter }, set: { f in
+            model.filter = f ?? .all
+            compactColumn = .content
+        })) {
+            Section("Vault") {
+                row(.all, "All Items", "tray.full", model.activeCount)
+                ForEach(SecretKind.allCases) { k in row(.kind(k), k.displayName, k.systemImage, model.count(k)) }
+            }
+            if !model.allTags.isEmpty {
+                Section("Tags") {
+                    ForEach(model.allTags, id: \.self) { t in row(.tag(t), t, "tag", nil) }
+                }
+            }
+            Section {
+                row(.trash, "Trash", "trash", model.trashCount)
+            }
+            Section("Backup") {
+                Button { model.sheet = .export } label: { Label("Export Backup…", systemImage: "square.and.arrow.up") }
+                Button { model.sheet = .importBackup } label: { Label("Import Backup…", systemImage: "square.and.arrow.down") }
+                Button { model.sheet = .drill } label: { Label("Recovery Drill…", systemImage: "checkmark.shield") }
+                if let m = model.manifest {
+                    Text(m.lastExport.map { "Last export \(Format.date($0.at))" } ?? "Never exported")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            Section {
+                Button { model.sheet = .settings } label: { Label("Settings…", systemImage: "gearshape") }
+                Button { model.lock() } label: { Label("Lock Now", systemImage: "lock") }
+            }
+        }
+        .listStyle(.sidebar)
+        #if os(macOS)
+        .buttonStyle(.plain)
+        #endif
+    }
+
+    private func row(_ f: SidebarFilter, _ title: String, _ icon: String, _ count: Int?) -> some View {
+        HStack(spacing: 8) {
+            Label(title, systemImage: icon).lineLimit(1)
+            Spacer(minLength: 4)
+            if let count, count > 0 {
+                Text("\(count)").foregroundStyle(.secondary).monospacedDigit().layoutPriority(1)
+            }
+        }
+        .tag(f)
+    }
+}
+
+enum Format {
+    static func date(_ ms: Int64) -> String {
+        Date(timeIntervalSince1970: TimeInterval(ms) / 1000).formatted(date: .abbreviated, time: .shortened)
+    }
+}
+
+struct ItemList: View {
+    @EnvironmentObject var model: AppModel
+    @Binding var compactColumn: NavigationSplitViewColumn
+
+    var body: some View {
+        let items = model.visibleRecords
+        List(selection: $model.selection) {
+            if model.manifest?.hasUnbackedChanges == true, model.activeCount > 0, model.filter != .trash {
+                Section { BackupBanner() }
+            }
+            Section {
+                ForEach(items) { r in
+                    HStack(spacing: 12) {
+                        Image(systemName: r.kind.systemImage)
+                            .frame(width: 22)
+                            .foregroundStyle(.secondary)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(r.title).lineLimit(2)
+                            Text(subtitle(r)).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                        }
+                    }
+                    .padding(.vertical, 2)
+                    .tag(r.id)
+                }
+            }
+        }
+        .overlay {
+            if items.isEmpty {
+                ContentUnavailableView(
+                    model.filter == .trash ? "Trash is empty" : (model.searchText.isEmpty ? "No items yet" : "No matches"),
+                    systemImage: model.filter == .trash ? "trash" : "tray",
+                    description: Text(model.searchText.isEmpty && model.filter != .trash ? "Use + to add your first item." : ""))
+            }
+        }
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) { NewItemMenu() }
+            if model.filter == .trash, model.trashCount > 0 {
+                ToolbarItem {
+                    Button("Empty Trash", role: .destructive) { Task { await model.emptyTrash() } }
+                }
+            }
+            #if os(macOS)
+            ToolbarItem {
+                Button { model.lock() } label: { Label("Lock", systemImage: "lock") }.help("Lock now (⌃⌘L)")
+            }
+            #endif
+        }
+    }
+
+    private func subtitle(_ r: VaultRecord) -> String {
+        if let d = r.deletedAt {
+            let days = max(0, VaultSettings.trashRetentionDays - Int((Clock.nowMillis() - d) / 86_400_000))
+            return "Deleted · removed in \(days) day\(days == 1 ? "" : "s")"
+        }
+        switch r.payload {
+        case let .password(u, _, w): return [u, w].filter { !$0.isEmpty }.joined(separator: " · ")
+        case let .apiKey(p, _, e): return [p, e].filter { !$0.isEmpty }.joined(separator: " · ")
+        case let .recoveryCodes(codes): return "\(codes.filter { !$0.used }.count) of \(codes.count) unused"
+        case let .totp(_, i, a): return [i, a].filter { !$0.isEmpty }.joined(separator: " · ")
+        case .sshPrivateKey: return "SSH private key"
+        case .secureNote: return "Secure note"
+        }
+    }
+}
+
+// MARK: - Detail
+
+struct RecordDetail: View {
+    @EnvironmentObject var model: AppModel
+    let record: VaultRecord
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                Label {
+                    Text(record.title).font(.title2.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
+                } icon: {
+                    Image(systemName: record.kind.systemImage).foregroundStyle(.secondary)
+                }
+                if record.isTrashed {
+                    Label("In Trash. Restore it to use it again.", systemImage: "trash").foregroundStyle(.secondary)
+                }
+                payload
+                if !record.customFields.isEmpty {
+                    GroupBox("Custom fields") {
+                        VStack(alignment: .leading, spacing: 14) {
+                            ForEach(record.customFields) { f in
+                                SecretRow(label: f.label, value: f.value, concealed: f.concealed,
+                                          revealKey: "\(record.id)/field/\(f.id)")
+                            }
+                        }
+                        .padding(4)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
+                if !record.notes.isEmpty {
+                    GroupBox("Notes") {
+                        Text(record.notes)
+                            .textSelection(.enabled)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(4)
+                    }
+                }
+                if !record.tags.isEmpty { TagCloud(tags: record.tags) }
+                ForEach(RecordValidator.warnings(record), id: \.self) { w in
+                    Label { Text(w).fixedSize(horizontal: false, vertical: true) } icon: { Image(systemName: "info.circle") }
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                Text("Created \(Format.date(record.createdAt)) · Updated \(Format.date(record.updatedAt)) · Revision \(record.revision)")
+                    .font(.caption).foregroundStyle(.tertiary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(.horizontal, 20)
+            .padding(.vertical, 16)
+            .frame(maxWidth: 760, alignment: .leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .navigationTitle(record.kind.displayName)
+        #if os(iOS)
+        .navigationBarTitleDisplayMode(.inline)
+        #endif
+        .toolbar {
+            if record.isTrashed {
+                ToolbarItem { Button("Restore") { Task { await model.restoreFromTrash(record.id) } } }
+                ToolbarItem {
+                    Button(role: .destructive) { Task { await model.purge(record.id) } } label: {
+                        Label("Delete Permanently", systemImage: "trash.slash")
+                    }
+                }
+            } else {
+                ToolbarItem { Button("Edit") { model.sheet = .edit(record, isNew: false) } }
+                ToolbarItem {
+                    Button(role: .destructive) { Task { await model.moveToTrash(record.id) } } label: {
+                        Label("Move to Trash", systemImage: "trash")
+                    }
+                    .help("Move to Trash")
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private var payload: some View {
+        switch record.payload {
+        case let .password(username, password, website):
+            fields {
+                if !username.isEmpty { SecretRow(label: "Username", value: username, concealed: false, revealKey: "") }
+                SecretRow(label: "Password", value: password, concealed: true, revealKey: "\(record.id)/password")
+                if !website.isEmpty { SecretRow(label: "Website", value: website, concealed: false, revealKey: "") }
+            }
+        case let .apiKey(provider, key, environment):
+            fields {
+                if !provider.isEmpty { SecretRow(label: "Provider", value: provider, concealed: false, revealKey: "") }
+                SecretRow(label: "Key", value: key, concealed: true, revealKey: "\(record.id)/key", monospaced: true)
+                if !environment.isEmpty { SecretRow(label: "Environment", value: environment, concealed: false, revealKey: "") }
+            }
+        case let .recoveryCodes(codes):
+            RecoveryCodesView(record: record, codes: codes)
+        case let .sshPrivateKey(keyText, publicKey):
+            fields {
+                SecretRow(label: "Private key", value: keyText, concealed: true, revealKey: "\(record.id)/ssh", monospaced: true, multiline: true)
+                if !publicKey.isEmpty { SecretRow(label: "Public key", value: publicKey, concealed: false, revealKey: "", monospaced: true) }
+            }
+        case let .secureNote(content):
+            fields { SecretRow(label: "Note", value: content, concealed: true, revealKey: "\(record.id)/note", multiline: true) }
+        case let .totp(params, issuer, account):
+            TOTPView(record: record, params: params, issuer: issuer, account: account)
+        }
+    }
+
+    private func fields<C: View>(@ViewBuilder _ c: () -> C) -> some View {
+        GroupBox {
+            VStack(alignment: .leading, spacing: 14) { c() }
+                .padding(4)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+}
+
+/// Tags that wrap onto new lines instead of overflowing.
+struct TagCloud: View {
+    let tags: [String]
+    var body: some View {
+        FlowLayout(spacing: 6) {
+            ForEach(tags, id: \.self) {
+                Text($0).font(.callout).padding(.horizontal, 9).padding(.vertical, 3)
+                    .background(.quaternary, in: Capsule())
+            }
+        }
+    }
+}
+
+/// Minimal wrapping layout.
+struct FlowLayout: Layout {
+    var spacing: CGFloat = 6
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width ?? .infinity
+        var x: CGFloat = 0, y: CGFloat = 0, rowHeight: CGFloat = 0, maxX: CGFloat = 0
+        for v in subviews {
+            let s = v.sizeThatFits(.unspecified)
+            if x > 0, x + s.width > width { x = 0; y += rowHeight + spacing; rowHeight = 0 }
+            x += s.width + spacing
+            maxX = max(maxX, x - spacing)
+            rowHeight = max(rowHeight, s.height)
+        }
+        return CGSize(width: min(maxX, width), height: y + rowHeight)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var x = bounds.minX, y = bounds.minY, rowHeight: CGFloat = 0
+        for v in subviews {
+            let s = v.sizeThatFits(.unspecified)
+            if x > bounds.minX, x + s.width > bounds.maxX { x = bounds.minX; y += rowHeight + spacing; rowHeight = 0 }
+            v.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(s))
+            x += s.width + spacing
+            rowHeight = max(rowHeight, s.height)
+        }
+    }
+}
+
+/// One value with reveal (biometric check, auto-hides after 30 s) and copy.
+/// The value and its buttons sit side by side when they fit, otherwise stacked.
+struct SecretRow: View {
+    @EnvironmentObject var model: AppModel
+    let label: String
+    let value: String
+    let concealed: Bool
+    let revealKey: String
+    var monospaced = false
+    var multiline = false
+
+    var body: some View {
+        let shown = !concealed || model.isRevealed(revealKey)
+        VStack(alignment: .leading, spacing: 6) {
+            Text(label).font(.caption).foregroundStyle(.secondary)
+            if multiline && shown {
+                valueText(shown)
+                buttons(shown)
+            } else {
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .firstTextBaseline, spacing: 10) {
+                        valueText(shown).frame(maxWidth: .infinity, alignment: .leading)
+                        buttons(shown)
+                    }
+                    VStack(alignment: .leading, spacing: 8) {
+                        valueText(shown)
+                        buttons(shown)
+                    }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private func valueText(_ shown: Bool) -> some View {
+        Group {
+            if !shown {
+                Text(String(repeating: "•", count: 12))
+            } else if concealed {
+                Text(value)   // no text selection for secrets: copying goes through the clipboard policy
+            } else {
+                Text(value).textSelection(.enabled)
+            }
+        }
+        .font(monospaced || multiline ? .system(.body, design: .monospaced) : .body)
+        .lineLimit(multiline ? nil : 4)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func buttons(_ shown: Bool) -> some View {
+        HStack(spacing: 8) {
+            if concealed {
+                Button(shown ? "Hide" : "Reveal") {
+                    if shown { model.hide(revealKey) } else { Task { await model.reveal(revealKey) } }
+                }
+            }
+            Button { Task { await model.copy(value, label: label) } } label: {
+                Image(systemName: "doc.on.doc").accessibilityLabel("Copy \(label)")
+            }
+            .help("Copy \(label)")
+        }
+        .buttonStyle(.bordered)
+        .controlSize(.small)
+        .fixedSize()
+    }
+}
+
+struct RecoveryCodesView: View {
+    @EnvironmentObject var model: AppModel
+    let record: VaultRecord
+    let codes: [RecoveryCode]
+
+    var body: some View {
+        let key = "\(record.id)/codes"
+        let shown = model.isRevealed(key)
+        GroupBox {
+            VStack(alignment: .leading, spacing: 10) {
+                AdaptiveStack(spacing: 8) {
+                    Text("\(codes.filter { !$0.used }.count) of \(codes.count) codes unused").foregroundStyle(.secondary)
+                    Spacer(minLength: 0)
+                    Button(shown ? "Hide codes" : "Reveal codes") {
+                        if shown { model.hide(key) } else { Task { await model.reveal(key) } }
+                    }
+                    .buttonStyle(.bordered).controlSize(.small)
+                }
+                ForEach(codes) { c in
+                    HStack(spacing: 10) {
+                        Toggle(isOn: Binding(get: { c.used }, set: { _ in
+                            Task { await model.toggleRecoveryCode(record.id, codeID: c.id) }
+                        })) {
+                            Text(shown ? c.value : String(repeating: "•", count: 9))
+                                .font(.system(.body, design: .monospaced))
+                                .strikethrough(c.used)
+                                .foregroundStyle(c.used ? .secondary : .primary)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.7)
+                        }
+                        .checkboxStyle()
+                        .disabled(record.isTrashed)
+                        if shown && !c.used {
+                            Button { Task { await model.copy(c.value, label: "Recovery code") } } label: {
+                                Image(systemName: "doc.on.doc").accessibilityLabel("Copy code")
+                            }
+                            .buttonStyle(.borderless)
+                        }
+                    }
+                }
+                Text("Tick a code once you've used it.").font(.caption).foregroundStyle(.secondary)
+            }
+            .padding(4)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+}
+
+struct TOTPView: View {
+    @EnvironmentObject var model: AppModel
+    let record: VaultRecord
+    let params: TOTPParameters
+    let issuer: String
+    let account: String
+
+    var body: some View {
+        let key = "\(record.id)/totp"
+        let shown = model.isRevealed(key)
+        GroupBox {
+            VStack(alignment: .leading, spacing: 12) {
+                if !issuer.isEmpty || !account.isEmpty {
+                    Text([issuer, account].filter { !$0.isEmpty }.joined(separator: " · "))
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                TimelineView(.periodic(from: .now, by: 1)) { ctx in
+                    let t = Int64(ctx.date.timeIntervalSince1970)
+                    let code = (try? TOTP.code(params, unixTime: t)) ?? "------"
+                    let remaining = TOTP.secondsRemaining(period: params.period, unixTime: t)
+                    AdaptiveStack(spacing: 12) {
+                        HStack(spacing: 12) {
+                            Text(shown ? grouped(code) : String(repeating: "•", count: params.digits))
+                                .font(.system(size: 30, weight: .medium, design: .monospaced))
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.6)
+                            ProgressView(value: Double(remaining), total: Double(params.period))
+                                .progressViewStyle(.circular)
+                                .controlSize(.small)
+                            Text("\(remaining)s").monospacedDigit().foregroundStyle(.secondary)
+                        }
+                        .fixedSize()
+                        Spacer(minLength: 0)
+                        HStack(spacing: 8) {
+                            Button(shown ? "Hide" : "Show code") {
+                                if shown { model.hide(key) } else { Task { await model.reveal(key) } }
+                            }
+                            if shown {
+                                Button { Task { await model.copy(code, label: "Code") } } label: {
+                                    Image(systemName: "doc.on.doc").accessibilityLabel("Copy code")
+                                }
+                            }
+                        }
+                        .buttonStyle(.bordered).controlSize(.small)
+                        .fixedSize()
+                    }
+                }
+                Text("\(params.algorithm.rawValue) · \(params.digits) digits · \(params.period)s. Codes depend on this device's clock.")
+                    .font(.caption).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                SecretRow(label: "Setup key (Base32)", value: Base32.encode(params.secret), concealed: true,
+                          revealKey: "\(record.id)/totp-seed", monospaced: true)
+            }
+            .padding(4)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    private func grouped(_ code: String) -> String {
+        let mid = code.index(code.startIndex, offsetBy: code.count / 2)
+        return "\(code[..<mid]) \(code[mid...])"
+    }
+}

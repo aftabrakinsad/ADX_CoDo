@@ -1,4 +1,3 @@
-import Carbon
 import SecretVaultCore
 import SwiftUI
 
@@ -7,15 +6,14 @@ struct InlineError: View {
     @EnvironmentObject var model: AppModel
     var body: some View {
         if let e = model.errorMessage {
-            HStack(alignment: .top) {
+            HStack(alignment: .top, spacing: 8) {
                 Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.red)
                 Text(e).fixedSize(horizontal: false, vertical: true)
-                Spacer()
-                Button { model.errorMessage = nil } label: { Image(systemName: "xmark") }.buttonStyle(.plain)
+                Spacer(minLength: 0)
+                Button { model.errorMessage = nil } label: { Image(systemName: "xmark").accessibilityLabel("Dismiss") }
+                    .buttonStyle(.borderless)
             }
             .font(.callout)
-            .padding(10)
-            .background(Color.red.opacity(0.1), in: RoundedRectangle(cornerRadius: 8))
         }
     }
 }
@@ -27,15 +25,6 @@ struct SheetTracking: ViewModifier {
         content
             .onAppear { model.sheetOpen = true; model.errorMessage = nil }
             .onDisappear { model.sheetOpen = false; model.errorMessage = nil }
-    }
-}
-
-/// Keeps other processes from observing keystrokes while a secret editor is open.
-struct SecureInputScope: ViewModifier {
-    func body(content: Content) -> some View {
-        content
-            .onAppear { EnableSecureEventInput() }
-            .onDisappear { DisableSecureEventInput() }
     }
 }
 
@@ -85,119 +74,131 @@ struct RecordEditor: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text(isNew ? "New \(original.kind.displayName)" : "Edit \(original.kind.displayName)")
-                .font(.title2.weight(.semibold))
-                .padding([.top, .horizontal], 20)
+        NavigationStack {
             Form {
                 Section {
                     TextField("Title", text: $title)
-                    kindFields
                 }
-                Section("Custom fields") {
+                Section(original.kind.displayName) { kindFields }
+                Section {
                     ForEach($custom) { $f in
-                        HStack {
-                            TextField("Label", text: $f.label).frame(width: 140)
-                            if f.concealed { SecureField("Value", text: $f.value) } else { TextField("Value", text: $f.value) }
-                            Toggle("Hidden", isOn: $f.concealed).toggleStyle(.checkbox)
-                            Button { custom.removeAll { $0.id == f.id } } label: { Image(systemName: "minus.circle") }.buttonStyle(.plain)
+                        VStack(alignment: .leading, spacing: 8) {
+                            HStack(spacing: 8) {
+                                TextField("Label", text: $f.label)
+                                Toggle("Hidden", isOn: $f.concealed).checkboxStyle().fixedSize()
+                                Button(role: .destructive) { custom.removeAll { $0.id == f.id } } label: {
+                                    Image(systemName: "minus.circle").accessibilityLabel("Remove field")
+                                }
+                                .buttonStyle(.borderless)
+                            }
+                            Group {
+                                if f.concealed { SecureField("Value", text: $f.value) } else { TextField("Value", text: $f.value) }
+                            }
+                            .secretTextInput()
                         }
                     }
                     Button("Add field") {
                         if let id = try? RecordID.random() { custom.append(CustomField(id: id, label: "", value: "", concealed: true)) }
                     }
+                } header: {
+                    Text("Custom fields")
                 }
                 Section("Organise") {
-                    TextField("Tags (comma separated)", text: $tagsText)
-                    VStack(alignment: .leading) {
-                        Text("Notes").font(.caption).foregroundStyle(.secondary)
-                        TextEditor(text: $notes).frame(minHeight: 60).font(.body)
-                    }
+                    TextField("Tags (comma separated)", text: $tagsText).secretTextInput()
+                    editor("Notes", $notes, monospaced: false, minHeight: 70)
+                }
+                Section {
+                    Text("Values are saved exactly as entered — nothing is trimmed or reformatted.")
+                        .font(.caption).foregroundStyle(.secondary)
+                    if model.errorMessage != nil { InlineError() }
                 }
             }
             .formStyle(.grouped)
-            VStack(alignment: .leading) {
-                InlineError()
-                HStack {
-                    Text("Values are saved exactly as entered — nothing is trimmed or reformatted.")
-                        .font(.caption).foregroundStyle(.secondary)
-                    Spacer()
-                    Button("Cancel", role: .cancel) { model.errorMessage = nil; dismiss() }
-                        .keyboardShortcut(.cancelAction)
-                    Button("Save") { save() }
-                        .keyboardShortcut(.defaultAction)
-                        .buttonStyle(.borderedProminent)
-                        .disabled(model.busy)
-                }
+            .navigationTitle(isNew ? "New \(original.kind.displayName)" : "Edit \(original.kind.displayName)")
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { model.errorMessage = nil; dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button("Save") { save() }.disabled(model.busy) }
             }
-            .padding(20)
         }
-        .frame(width: 620, height: 640)
+        .sheetSize(width: 620, height: 680)
         .modifier(SecureInputScope())
     }
 
     @ViewBuilder private var kindFields: some View {
         switch original.kind {
         case .password:
-            TextField("Username or email", text: $a)
+            TextField("Username or email", text: $a).secretTextInput()
             secretField("Password", $b)
-            TextField("Website", text: $c)
+            TextField("Website", text: $c).secretTextInput()
         case .apiKey:
             TextField("Provider (e.g. GitHub, AWS)", text: $a)
             secretField("Key or token", $b)
             TextField("Environment (e.g. production)", text: $c)
         case .recoveryCodes:
-            if !codes.isEmpty {
-                ForEach($codes) { $code in
-                    HStack {
-                        Toggle("Used", isOn: $code.used).toggleStyle(.checkbox).labelsHidden()
+            ForEach($codes) { $code in
+                HStack(spacing: 10) {
+                    Toggle(isOn: $code.used) {
                         Text(code.value).font(.system(.body, design: .monospaced)).strikethrough(code.used)
-                        Spacer()
-                        Button { codes.removeAll { $0.id == code.id } } label: { Image(systemName: "minus.circle") }.buttonStyle(.plain)
+                            .lineLimit(1).minimumScaleFactor(0.7)
                     }
+                    .checkboxStyle()
+                    Button(role: .destructive) { codes.removeAll { $0.id == code.id } } label: {
+                        Image(systemName: "minus.circle").accessibilityLabel("Remove code")
+                    }
+                    .buttonStyle(.borderless)
                 }
             }
-            VStack(alignment: .leading) {
-                Text("Add codes — one per line (paste the whole list)").font(.caption).foregroundStyle(.secondary)
-                TextEditor(text: $newCodes).font(.system(.body, design: .monospaced)).frame(minHeight: 90)
-                Text("\(parsedNewCodes.count) new code\(parsedNewCodes.count == 1 ? "" : "s")").font(.caption).foregroundStyle(.secondary)
-            }
+            editor("Add codes — one per line (paste the whole list)", $newCodes, monospaced: true, minHeight: 100)
+            Text("\(parsedNewCodes.count) new code\(parsedNewCodes.count == 1 ? "" : "s")").font(.caption).foregroundStyle(.secondary)
         case .sshPrivateKey:
-            multiline("Private key (PEM / OpenSSH)", $b, monospaced: true, height: 160)
-            multiline("Public key (optional)", $c, monospaced: true, height: 50)
+            editor("Private key (PEM / OpenSSH)", $b, monospaced: true, minHeight: 160)
+            editor("Public key (optional)", $c, monospaced: true, minHeight: 60)
         case .secureNote:
-            multiline("Note", $b, monospaced: false, height: 220)
+            editor("Note", $b, monospaced: false, minHeight: 220)
         case .totp:
-            HStack {
-                TextField("Paste an otpauth://totp/… link (optional)", text: $otpauth)
-                Button("Use link") { applyURI() }.disabled(otpauth.isEmpty)
+            AdaptiveStack(spacing: 8) {
+                TextField("Paste an otpauth://totp/… link (optional)", text: $otpauth).secretTextInput()
+                Button("Use link") { applyURI() }.disabled(otpauth.isEmpty).fixedSize()
             }
             secretField("Setup key (Base32)", $b)
             TextField("Issuer (e.g. GitHub)", text: $a)
-            TextField("Account", text: $c)
+            TextField("Account", text: $c).secretTextInput()
             Picker("Algorithm", selection: $algorithm) { ForEach(TOTPAlgorithm.allCases, id: \.self) { Text($0.rawValue).tag($0) } }
             Picker("Digits", selection: $digits) { ForEach([6, 7, 8], id: \.self) { Text("\($0)").tag($0) } }
             Stepper("Period: \(period) seconds", value: $period, in: TOTPParameters.allowedPeriods, step: 5)
             if let p = totpParams, let code = try? TOTP.code(p, unixTime: Int64(Date().timeIntervalSince1970)) {
-                Text("Current code: \(code) — compare with the site before relying on it.").font(.caption).foregroundStyle(.secondary)
+                Text("Current code: \(code). Compare it with the site before relying on it.")
+                    .font(.caption).foregroundStyle(.secondary)
             }
         }
     }
 
     private func secretField(_ label: String, _ binding: Binding<String>) -> some View {
-        HStack {
-            if showSecret { TextField(label, text: binding) } else { SecureField(label, text: binding) }
-            Button { showSecret.toggle() } label: { Image(systemName: showSecret ? "eye.slash" : "eye") }.buttonStyle(.plain)
+        HStack(spacing: 8) {
+            Group {
+                if showSecret { TextField(label, text: binding) } else { SecureField(label, text: binding) }
+            }
+            .secretTextInput()
+            Button { showSecret.toggle() } label: {
+                Image(systemName: showSecret ? "eye.slash" : "eye").accessibilityLabel(showSecret ? "Hide" : "Show")
+            }
+            .buttonStyle(.borderless)
         }
     }
 
-    private func multiline(_ label: String, _ binding: Binding<String>, monospaced: Bool, height: CGFloat) -> some View {
-        VStack(alignment: .leading) {
+    private func editor(_ label: String, _ binding: Binding<String>, monospaced: Bool, minHeight: CGFloat) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
             Text(label).font(.caption).foregroundStyle(.secondary)
             TextEditor(text: binding)
                 .font(monospaced ? .system(.body, design: .monospaced) : .body)
-                .frame(minHeight: height)
-                .autocorrectionDisabled()
+                .frame(minHeight: minHeight)
+                .secretTextInput()
+                .scrollContentBackground(.hidden)
+                .padding(4)
+                .background(.quaternary.opacity(0.35), in: RoundedRectangle(cornerRadius: 6))
         }
     }
 

@@ -1,0 +1,103 @@
+import SecretVaultApple
+import SecretVaultCore
+import SwiftUI
+
+struct RootView: View {
+    @EnvironmentObject var model: AppModel
+    @Environment(\.scenePhase) private var scenePhase
+
+    var body: some View {
+        Group {
+            switch model.state {
+            case .noVault:
+                OnboardingView()
+            case .locked, .authenticating:
+                LockedView()
+            case .unlocked:
+                MainView()
+            case .recoveryRequired(let message):
+                RecoveryView(title: "Recovery required", message: message, isIntegrity: false)
+            case .integrityError(let message):
+                RecoveryView(title: "The vault failed its integrity check", message: message, isIntegrity: true)
+            }
+        }
+        // iOS/iPadOS: hide content while inactive so the app-switcher snapshot shows nothing.
+        .overlay {
+            #if os(iOS)
+            if scenePhase != .active && model.state == .unlocked { PrivacyCover() }
+            #endif
+        }
+        .overlay(alignment: .bottom) {
+            if let toast = model.toast {
+                Text(toast)
+                    .font(.callout)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 16).padding(.vertical, 10)
+                    .background(.regularMaterial, in: Capsule())
+                    .padding(.horizontal, 20)
+                    .padding(.bottom, 24)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+        .animation(.easeInOut(duration: 0.2), value: model.toast)
+        .alert("Secret Vault", isPresented: Binding(get: { model.errorMessage != nil && !model.sheetOpen },
+                                                   set: { if !$0 { model.errorMessage = nil } })) {
+            Button("OK", role: .cancel) { model.errorMessage = nil }
+        } message: {
+            Text(model.errorMessage ?? "")
+        }
+        .onChange(of: scenePhase) { _, phase in
+            // Background = app switched away, screen locked or device asleep. (Inactive also happens
+            // during the biometric prompt itself, so it only hides content — see PrivacyCover.)
+            if phase == .background, model.state == .unlocked, !model.isInteractingWithSystemUI {
+                model.lock(.backgrounded)
+            }
+        }
+        #if os(iOS)
+        .simultaneousGesture(TapGesture().onEnded { model.noteActivity() })
+        #endif
+    }
+}
+
+#if os(iOS)
+struct PrivacyCover: View {
+    var body: some View {
+        ZStack {
+            Rectangle().fill(.background)
+            Image(systemName: "lock.shield").font(.system(size: 56, weight: .light)).foregroundStyle(.secondary)
+        }
+        .ignoresSafeArea()
+    }
+}
+#endif
+
+struct LockedView: View {
+    @EnvironmentObject var model: AppModel
+
+    var body: some View {
+        CenteredScroll(maxWidth: 480) {
+            VStack(spacing: 18) {
+                Image(systemName: "lock.shield")
+                    .font(.system(size: 56, weight: .light))
+                    .foregroundStyle(.secondary)
+                Text("Secret Vault is locked")
+                    .font(.title2.weight(.semibold))
+                    .multilineTextAlignment(.center)
+                Text("Unlocking needs \(model.biometryName). Your device passcode or password can't unlock the vault.")
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                Button {
+                    Task { await model.unlock() }
+                } label: {
+                    Label("Unlock with \(model.biometryName)", systemImage: model.biometry.kind == "Face ID" ? "faceid" : "touchid")
+                        .frame(maxWidth: 280)
+                }
+                .controlSize(.large)
+                .buttonStyle(.borderedProminent)
+                .keyboardShortcut(.defaultAction)
+                .disabled(model.busy)
+            }
+        }
+    }
+}

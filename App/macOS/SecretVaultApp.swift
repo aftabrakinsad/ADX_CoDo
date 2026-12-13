@@ -12,10 +12,12 @@ struct SecretVaultApp: App {
         Window("Secret Vault", id: "main") {
             RootView()
                 .environmentObject(model)
-                .frame(minWidth: 780, minHeight: 500)
-                .background(WindowHardening())
+                .frame(minWidth: 380, minHeight: 440)
+                .background(WindowHardening(model: model))
                 .onAppear { delegate.model = model }
         }
+        .defaultSize(width: 1080, height: 720)
+        .windowResizability(.contentMinSize)
         .commands {
             CommandGroup(replacing: .newItem) {}
             CommandMenu("Vault") {
@@ -57,6 +59,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc private func appDeactivated() {
         MainActor.assumeIsolated {
             guard let model, model.state == .unlocked, !model.isInteractingWithSystemUI else { return }
+            #if DEBUG
+            if model.demo != nil { return }   // demo screenshots must not lock when the capture tool takes focus
+            #endif
             model.lock(.backgrounded)
         }
     }
@@ -79,77 +84,32 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 }
 
 /// Excludes the window from screenshots and screen sharing by other apps.
+/// Debug demo mode (synthetic data only) allows capture and sets the window size for layout review.
 struct WindowHardening: NSViewRepresentable {
+    let model: AppModel
+
     func makeNSView(context: Context) -> NSView {
         let view = NSView()
-        DispatchQueue.main.async { view.window?.sharingType = .none }
+        DispatchQueue.main.async { apply(to: view.window) }
         return view
     }
 
     func updateNSView(_ nsView: NSView, context: Context) {
-        nsView.window?.sharingType = .none
+        apply(to: nsView.window)
     }
-}
 
-struct RootView: View {
-    @EnvironmentObject var model: AppModel
-
-    var body: some View {
-        Group {
-            switch model.state {
-            case .noVault:
-                OnboardingView()
-            case .locked, .authenticating:
-                LockedView()
-            case .unlocked:
-                MainView()
-            case .recoveryRequired(let message):
-                RecoveryView(title: "Recovery required", message: message, isIntegrity: false)
-            case .integrityError(let message):
-                RecoveryView(title: "The vault failed its integrity check", message: message, isIntegrity: true)
+    @MainActor
+    private func apply(to window: NSWindow?) {
+        guard let window else { return }
+        #if DEBUG
+        if let demo = model.demo {
+            window.sharingType = .readOnly
+            if let size = demo.windowSize, window.contentLayoutRect.size != size {
+                window.setContentSize(size)
             }
+            return
         }
-        .overlay(alignment: .bottom) {
-            if let toast = model.toast {
-                Text(toast)
-                    .padding(.horizontal, 14).padding(.vertical, 8)
-                    .background(.regularMaterial, in: Capsule())
-                    .padding(.bottom, 16)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
-            }
-        }
-        .animation(.easeInOut(duration: 0.2), value: model.toast)
-        .alert("Secret Vault", isPresented: Binding(get: { model.errorMessage != nil && !model.sheetOpen },
-                                                   set: { if !$0 { model.errorMessage = nil } })) {
-            Button("OK", role: .cancel) { model.errorMessage = nil }
-        } message: {
-            Text(model.errorMessage ?? "")
-        }
-    }
-}
-
-struct LockedView: View {
-    @EnvironmentObject var model: AppModel
-
-    var body: some View {
-        VStack(spacing: 18) {
-            Image(systemName: "lock.shield")
-                .font(.system(size: 56, weight: .light))
-                .foregroundStyle(.secondary)
-            Text("Secret Vault is locked").font(.title2.weight(.semibold))
-            Text("Unlocking needs Touch ID. Your Mac password can't unlock the vault.")
-                .foregroundStyle(.secondary)
-            Button {
-                Task { await model.unlock() }
-            } label: {
-                Label("Unlock with Touch ID", systemImage: "touchid").frame(minWidth: 200)
-            }
-            .controlSize(.large)
-            .buttonStyle(.borderedProminent)
-            .keyboardShortcut(.defaultAction)
-            .disabled(model.busy)
-        }
-        .padding(40)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        #endif
+        window.sharingType = .none
     }
 }

@@ -1,8 +1,7 @@
-import AppKit
 import Foundation
 import SecretVaultApple
 @preconcurrency import SecretVaultCore
-import UniformTypeIdentifiers
+import SwiftUI
 
 enum SidebarFilter: Hashable {
     case all
@@ -11,8 +10,31 @@ enum SidebarFilter: Hashable {
     case trash
 }
 
+enum ActiveSheet: Identifiable {
+    case edit(VaultRecord, isNew: Bool)
+    case export, importBackup, settings, drill, diagnostics
+
+    var id: String {
+        switch self {
+        case .edit(let r, _): return "edit-\(r.id)"
+        case .export: return "export"
+        case .importBackup: return "import"
+        case .settings: return "settings"
+        case .drill: return "drill"
+        case .diagnostics: return "diagnostics"
+        }
+    }
+}
+
+/// An encrypted backup ready to be written, plus what is needed to verify it afterwards.
+struct PreparedExport {
+    let document: BackupDocument
+    let revision: UInt64
+    let phrase: RecoveryPhrase
+}
+
 /// The app's single source of truth. All vault work runs on one serial queue off the
-/// main thread (Touch ID prompts and Argon2id block); results are published on the main actor.
+/// main thread (biometric prompts and Argon2id block); results are published on the main actor.
 @MainActor
 final class AppModel: ObservableObject {
     @Published private(set) var state: AuthState = .noVault
@@ -21,41 +43,59 @@ final class AppModel: ObservableObject {
     @Published var filter: SidebarFilter = .all
     @Published var searchText = ""
     @Published var selection: RecordID?
+    @Published var sheet: ActiveSheet?
     @Published private(set) var revealed: Set<String> = []
     @Published var errorMessage: String?
     @Published var toast: String?
     @Published private(set) var busy = false
-    /// True while an Open/Save panel is up. Together with `busy` (Touch ID prompt in flight)
+    /// True while a file importer/exporter is up. Together with `busy` (biometric prompt in flight)
     /// this stops auto-lock from firing when a system prompt briefly takes focus.
-    @Published private(set) var panelOpen = false
-    var isInteractingWithSystemUI: Bool { busy || panelOpen }
-    /// While a sheet is up, errors are shown inside it (see InlineError) instead of as an alert.
+    @Published var panelOpen = false
+    /// While a sheet is up, errors are shown inside it (InlineError) instead of as an alert.
     @Published var sheetOpen = false
+    var isInteractingWithSystemUI: Bool { busy || panelOpen }
 
     let engine: VaultEngine
     let vaultDirectory: URL
-    let keyStore: BiometricKeyStore
+    let keyStore: VaultKeyStore
+    let biometry: BiometryStatus
+    #if DEBUG
+    private(set) var demo: DemoConfig?
+    #endif
     private let queue = DispatchQueue(label: "com.rakinsadaftab.secretvault.engine", qos: .userInitiated)
     private var lastActivity = Date()
     private var idleTimer: Timer?
     private var revealTimers: [String: Timer] = [:]
     private var toastTask: Task<Void, Never>?
 
-    init() {
-        let dir: URL
+    var biometryName: String { biometry.kind == "None" ? "biometrics" : biometry.kind }
+
+    convenience init() {
+        #if DEBUG
+        if let demo = DemoConfig.fromLaunchArguments() {
+            self.init(demo: demo)
+            return
+        }
+        #endif
         var setupError: String?
+        let dir: URL
         do {
             dir = try FileProtection.vaultDirectory()
         } catch {
             dir = FileManager.default.temporaryDirectory.appendingPathComponent("SecretVault-unavailable")
             setupError = "Could not prepare the vault folder: \(error.localizedDescription)"
         }
-        vaultDirectory = dir
-        keyStore = BiometricKeyStore()
-        engine = VaultEngine(directory: dir, keyStore: keyStore)
+        self.init(directory: dir, keyStore: BiometricKeyStore())
+        errorMessage = setupError
+    }
+
+    init(directory: URL, keyStore: VaultKeyStore) {
+        vaultDirectory = directory
+        self.keyStore = keyStore
+        biometry = BiometryStatus.current()
+        engine = VaultEngine(directory: directory, keyStore: keyStore)
         engine.didWriteVaultFile = { url in try? FileProtection.excludeFromBackup(url) }
         state = engine.state
-        errorMessage = setupError
         idleTimer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.checkIdle() }
         }
@@ -104,6 +144,7 @@ final class AppModel: ObservableObject {
             revealTimers.values.forEach { $0.invalidate() }
             revealTimers.removeAll()
             selection = nil
+            sheet = nil
         }
         if let sel = selection, !recs.contains(where: { $0.id == sel }) { selection = nil }
     }
@@ -133,6 +174,7 @@ final class AppModel: ObservableObject {
     func lock(_ event: AuthEvent = .userLocked) {
         SecureClipboard.shared.clearIfStillOwned()
         revealed.removeAll()
+        sheet = nil
         Task { await run { $0.lock(event) } }
     }
 
@@ -158,8 +200,18 @@ final class AppModel: ObservableObject {
         }
     }
 
+    var filterTitle: String {
+        switch filter {
+        case .all: return "All Items"
+        case .kind(let k): return k.displayName
+        case .tag(let t): return "#\(t)"
+        case .trash: return "Trash"
+        }
+    }
+
     var allTags: [String] { Array(Set(records.filter { !$0.isTrashed }.flatMap(\.tags))).sorted() }
     var trashCount: Int { records.filter(\.isTrashed).count }
+    var activeCount: Int { records.filter { !$0.isTrashed }.count }
     func count(_ kind: SecretKind) -> Int { records.filter { !$0.isTrashed && $0.kind == kind }.count }
 
     // MARK: Reveal / copy (Keychain-enforced re-authentication)
@@ -168,6 +220,10 @@ final class AppModel: ObservableObject {
 
     func reveal(_ key: String) async {
         guard await run({ try $0.authorize(.reveal, reason: "reveal a secret") }) != nil else { return }
+        markRevealed(key)
+    }
+
+    private func markRevealed(_ key: String) {
         revealed.insert(key)
         revealTimers[key]?.invalidate()
         revealTimers[key] = Timer.scheduledTimer(withTimeInterval: 30, repeats: false) { [weak self] _ in
@@ -179,19 +235,25 @@ final class AppModel: ObservableObject {
 
     func copy(_ value: String, label: String) async {
         guard let settings = manifest?.settings else { return }
+        #if os(macOS)
         guard settings.macClipboardEnabled else {
-            errorMessage = "Copying is turned off. Turn it on in Settings → Clipboard if you accept that macOS Universal Clipboard may share copied secrets with your other nearby Apple devices."
+            errorMessage = "Copying is turned off. Turn it on in Settings → Clipboard if you accept that Universal Clipboard may share copied secrets with your other nearby Apple devices."
             return
         }
+        #endif
         guard await run({ try $0.authorize(.copy, reason: "copy \(label)") }) != nil else { return }
         SecureClipboard.shared.copy(value, clearAfter: settings.clipboardClearSeconds)
-        showToast("\(label) copied — clears in \(settings.clipboardClearSeconds)s if unchanged.")
+        showToast("\(label) copied — clears in \(settings.clipboardClearSeconds)s.")
     }
 
     // MARK: Editing
 
     func newRecord(kind: SecretKind) async -> VaultRecord? {
         await run { try $0.makeNewRecord(kind: kind) }
+    }
+
+    func startNewItem(_ kind: SecretKind) {
+        Task { if let r = await newRecord(kind: kind) { sheet = .edit(r, isNew: true) } }
     }
 
     func save(_ record: VaultRecord) async -> Bool {
@@ -255,65 +317,51 @@ final class AppModel: ObservableObject {
 
     // MARK: Backup files
 
-    static let backupType = UTType(exportedAs: "com.rakinsadaftab.secretvault.backup", conformingTo: .data)
-
-    func chooseBackupFile() -> URL? {
-        let panel = NSOpenPanel()
-        panel.allowedContentTypes = [Self.backupType, .data]
-        panel.allowsMultipleSelection = false
-        panel.message = "Choose a Secret Vault backup (.svbackup)"
-        panelOpen = true
-        defer { panelOpen = false }
-        return panel.runModal() == .OK ? panel.url : nil
-    }
-
-    func readBackupFile(_ url: URL) -> Data? {
+    /// Reads a user-picked backup with size and structure checks before anything else.
+    func loadBackup(from url: URL) -> Data? {
         do {
-            let size = (try FileManager.default.attributesOfItem(atPath: url.path)[.size] as? NSNumber)?.intValue ?? 0
-            guard size <= BackupFormat.maxFileBytes else {
-                errorMessage = VaultError.resourceLimitExceeded("backup larger than 64 MiB").localizedDescription
-                return nil
+            return try withSecurityScope(url) {
+                let size = (try FileManager.default.attributesOfItem(atPath: url.path)[.size] as? NSNumber)?.intValue ?? 0
+                guard size <= BackupFormat.maxFileBytes else {
+                    throw VaultError.resourceLimitExceeded("backup larger than 64 MiB")
+                }
+                let data = try Data(contentsOf: url)
+                _ = try BackupFormat.preflight(data, options: engine.backupOpenOptions)
+                return data
             }
-            let data = try Data(contentsOf: url)
-            _ = try BackupFormat.preflight(data)
-            return data
         } catch {
             errorMessage = error.localizedDescription
             return nil
         }
     }
 
-    /// Export: check phrase → choose location → Touch ID → encrypt → write → read back → verify → record.
-    func exportBackup(phrase: RecoveryPhrase) async -> Bool {
+    /// Export step 1: phrase check → biometric check → encrypt. The view then shows the system exporter.
+    func prepareExport(phrase: RecoveryPhrase) async -> PreparedExport? {
         guard await run({ try $0.phraseMatchesVault(phrase) }) == true else {
             if errorMessage == nil { errorMessage = VaultError.recoveryPhraseMismatch.localizedDescription }
-            return false
+            return nil
         }
-        let panel = NSSavePanel()
-        panel.allowedContentTypes = [Self.backupType]
-        let stamp = ISO8601DateFormatter().string(from: Date()).prefix(10)
-        panel.nameFieldStringValue = "Secret Vault Backup \(stamp).svbackup"
-        panel.message = "Store backups somewhere you control. They are encrypted with your recovery phrase."
-        panelOpen = true
-        let response = panel.runModal()
-        panelOpen = false
-        guard response == .OK, let url = panel.url else { return false }
-
-        guard let made = await run({ e -> (Data, UInt64) in
+        guard let made = await run({ (e: VaultEngine) -> (Data, UInt64) in
             try e.authorize(.export, reason: "export an encrypted backup")
             let b = try e.makeBackup(phrase: phrase)
             return (b.data, b.revision)
-        }) else { return false }
+        }) else { return nil }
+        return PreparedExport(document: BackupDocument(data: made.0), revision: made.1, phrase: phrase)
+    }
+
+    /// Export step 2: read the written file back, decrypt it and compare before clearing the reminder.
+    func confirmExport(_ prepared: PreparedExport, writtenTo url: URL) async -> Bool {
+        let written: Data
         do {
-            do { try made.0.write(to: url, options: [.atomic]) } catch { try made.0.write(to: url) }
-            let written = try Data(contentsOf: url)
-            guard await run({ try $0.confirmBackupWritten(written, phrase: phrase, revision: made.1) }) != nil else { return false }
-            showToast("Backup exported and verified.")
-            return true
+            written = try withSecurityScope(url) { try Data(contentsOf: url) }
         } catch {
-            errorMessage = "Writing the backup failed: \(error.localizedDescription)"
+            errorMessage = "The backup was saved but couldn't be read back to verify it: \(error.localizedDescription)"
             return false
         }
+        guard await run({ try $0.confirmBackupWritten(written, phrase: prepared.phrase, revision: prepared.revision) }) != nil
+        else { return false }
+        showToast("Backup exported and verified.")
+        return true
     }
 
     func planImport(data: Data, phrase: RecoveryPhrase) async -> ImportPlan? {
@@ -382,4 +430,33 @@ final class AppModel: ObservableObject {
         }
         busy = false
     }
+
+    // MARK: Debug demo (compiled out of Release)
+
+    #if DEBUG
+    /// Builds a throw-away vault in a temporary folder with an in-memory key store and synthetic
+    /// data, then opens the requested screen. Used only to render screenshots for layout review.
+    convenience init(demo: DemoConfig) {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("SecretVault-demo-\(UUID().uuidString)")
+        let keys = InMemoryKeyStore()
+        self.init(directory: dir, keyStore: keys)
+        self.demo = demo
+        engine.backupProfile = .testOnlyFast
+        engine.backupOpenOptions = BackupOpenOptions(allowTestProfiles: true)
+        let e = engine
+        let setup: () throws -> (RecordID?, ImportPlan?) = { try DemoData.populate(engine: e, keys: keys, config: demo) }
+        let result = queue.sync { try? setup() }
+        demoPlan = result?.1
+        if let id = result?.0 { selection = id }
+        filter = demo.filter
+        if demo.revealAll, let id = selection { ["password", "key", "codes", "totp", "ssh", "note", "totp-seed"].forEach { markRevealed("\(id)/\($0)") } }
+        Task { @MainActor in
+            await self.refresh()
+            if let id = self.selection { self.selection = id }
+            self.sheet = demo.sheet(model: self)
+        }
+    }
+
+    private(set) var demoPlan: ImportPlan?
+    #endif
 }

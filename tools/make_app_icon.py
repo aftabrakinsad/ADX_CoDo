@@ -16,14 +16,20 @@ def squircle(ctx, x, y, w, h, r):
     ctx.curve_to(x, y + r*0.45, x + r*0.45, y, x + r, y)
     ctx.close_path()
 
+IOS = len(sys.argv) > 2 and sys.argv[2] == "--ios"   # full-bleed square; iOS applies its own mask
 # body per macOS grid: 824x824 at (100,100)
 bx, by, bw = 100, 100, 824
+if IOS:
+    c.scale(S / bw, S / bw); c.translate(-bx, -by)
 # soft shadow
-for i in range(24, 0, -1):
+for i in range(24 if not IOS else 0, 0, -1):
     squircle(c, bx - i*0.4, by + 10 + i*0.6, bw + i*0.8, bw + i*0.6, 190)
     c.set_source_rgba(0, 0, 0, 0.007)
     c.fill()
-squircle(c, bx, by, bw, bw, 185)
+if IOS:
+    c.rectangle(bx, by, bw, bw)
+else:
+    squircle(c, bx, by, bw, bw, 185)
 g = cairo.LinearGradient(0, by, 0, by + bw)
 g.add_color_stop_rgb(0, 0.16, 0.22, 0.42)
 g.add_color_stop_rgb(1, 0.05, 0.07, 0.17)
