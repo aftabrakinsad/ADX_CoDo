@@ -50,7 +50,6 @@ Thumbs.db
 .build/
 .swiftpm/
 *.xcodeproj/
-!App/*.xcodeproj/
 xcuserdata/
 DerivedData/
 *.xcresult
