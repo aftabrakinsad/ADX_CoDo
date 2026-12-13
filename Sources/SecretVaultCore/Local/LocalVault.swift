@@ -286,7 +286,7 @@ public final class LocalVault {
     /// Applies upserts and permanent removals as one atomic save. Only changed records are
     /// re-encrypted (each with a fresh nonce). On any failure the file and this object are unchanged.
     public func commit(upserts: [VaultRecord], removals: Set<RecordID> = [], event: String? = nil,
-                       update: ((inout Manifest) -> Void)? = nil) throws {
+                       update: (inout Manifest) -> Void = { _ in }) throws {
         var newEnvelopes = envelopes
         var newRecords = records
         let headerBytes = header.bytes
@@ -313,7 +313,7 @@ public final class LocalVault {
         if !upserts.isEmpty || !removals.isEmpty { newManifest.revision += 1 }
         newManifest.entries = newEnvelopes.values.sorted { $0.id < $1.id }.map { ManifestEntry(id: $0.id, digest: $0.digest) }
         if let event { newManifest.log(event) }
-        update?(&newManifest)
+        update(&newManifest)
         try newManifest.settings.validate()
 
         try writeFile(manifest: newManifest, envelopes: newEnvelopes)
