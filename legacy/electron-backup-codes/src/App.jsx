@@ -221,10 +221,11 @@ export default function App() {
   )
 
   useEffect(() => {
-    vault.getEntries().then((loaded) => {
-      setEntries(loaded)
-      setLoading(false)
-    })
+    vault
+      .getEntries()
+      .then((loaded) => setEntries(loaded))
+      .catch((error) => alert(`Could not load your codes.\n\n${error.message}`))
+      .finally(() => setLoading(false))
   }, [])
 
   const toggleTheme = () => {

@@ -1,4 +1,13 @@
-# Backup Codes Vault
+# Backup Codes Vault (legacy prototype)
+
+> **Superseded.** This Electron prototype predates the Secret Vault design and
+> is kept for reference only. It stores codes **unencrypted**. The maintained
+> app is the SwiftUI Secret Vault at the repository root. To move codes across,
+> add them in Secret Vault, then delete this app's data file.
+>
+> December 2026 fix: saves are now atomic (temp file + rename), and an
+> unreadable data file is preserved instead of being treated as empty and
+> overwritten.
 
 A simple desktop app (Electron + React) for storing 2FA/MFA backup codes for
 services like Discord, Uber, GitHub, etc.
