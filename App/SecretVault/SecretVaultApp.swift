@@ -62,7 +62,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func systemLocked() {
-        DispatchQueue.main.async { [weak self] in
+        // Distributed/workspace notifications may arrive off the main thread.
+        Task { @MainActor [weak self] in
             guard let model = self?.model, model.state == .unlocked else { return }
             model.lock(.systemLocked)
         }

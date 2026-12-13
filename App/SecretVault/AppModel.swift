@@ -43,17 +43,19 @@ final class AppModel: ObservableObject {
 
     init() {
         let dir: URL
+        var setupError: String?
         do {
             dir = try FileProtection.vaultDirectory()
         } catch {
             dir = FileManager.default.temporaryDirectory.appendingPathComponent("SecretVault-unavailable")
-            errorMessage = "Could not prepare the vault folder: \(error.localizedDescription)"
+            setupError = "Could not prepare the vault folder: \(error.localizedDescription)"
         }
         vaultDirectory = dir
         keyStore = BiometricKeyStore()
         engine = VaultEngine(directory: dir, keyStore: keyStore)
         engine.didWriteVaultFile = { url in try? FileProtection.excludeFromBackup(url) }
         state = engine.state
+        errorMessage = setupError
         idleTimer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.checkIdle() }
         }
