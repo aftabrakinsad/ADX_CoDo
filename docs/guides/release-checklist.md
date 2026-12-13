@@ -6,10 +6,12 @@ existing backup (ADR decision from planning round 3).
 
 ## Automated
 
-- [ ] `swift test` passes on the M4 MacBook Air (save the output)
-- [ ] Fuzz gate: `SV_FUZZ_ITERATIONS=100000 swift test --filter testMutatedBackupsNeverCrashOrSucceed`
+- [x] `swift test` passes on the M4 MacBook Air (74 tests, 2026-12-12)
+- [x] Fuzz gate (2026-12-12, 100k + 100k, see evidence): `SV_FUZZ_ITERATIONS=100000 swift test --filter testMutatedBackupsNeverCrashOrSucceed`
 - [ ] Interop fixtures regenerated with `tools/reference/make_fixtures.py` still pass
-- [ ] Argon2id profile 1 benchmark recorded (time per derivation on the M4)
+- [x] Argon2id profile 1 benchmark recorded (median 68.4 ms on the M4)
+
+- [x] Release build passes `scripts/install-release.sh --verify-only` (no get-task-allow, no network entitlements)
 
 ## Hardware (Milestone 1)
 

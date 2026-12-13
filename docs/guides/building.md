@@ -44,6 +44,18 @@ Command-line build:
 xcodebuild -project SecretVault.xcodeproj -scheme SecretVault -configuration Debug build
 ```
 
+## Install a Release build
+
+```bash
+zsh scripts/install-release.sh <Team ID>            # builds, verifies, installs to /Applications
+zsh scripts/install-release.sh <Team ID> --verify-only
+```
+
+The script refuses to install if the signature is invalid or the build has the debugger
+(`get-task-allow`) or any network entitlement, or lacks the sandbox, hardened runtime or Keychain
+group. Debug builds always carry `get-task-allow`; don't keep real secrets in a Debug build.
+Debug and Release share the bundle ID, team and Keychain group, so they open the same vault.
+
 ## 3. Run the Milestone 1 hardware tests
 
 Launch the app ▸ create a vault (or skip to Settings if one exists) ▸ **Settings ▸ Security

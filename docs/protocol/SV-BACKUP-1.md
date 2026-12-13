@@ -32,8 +32,9 @@ are accepted. This stops a crafted file from demanding gigabytes of memory.
 | 1 | Argon2id v0x13 | 65 536 KiB (64 MiB) | 3 | 4 | 32 B | production (RFC 9106 §4, second recommended option) |
 | 0x7F01 | Argon2id v0x13 | 256 KiB | 1 | 1 | 32 B | unit tests only; rejected unless the opener explicitly allows test profiles |
 
-Profile 1 was chosen per ADR-008. Benchmark on the M4 MacBook Air before release and record the
-result in `docs/testing/evidence/`; a new profile ID is required for any change.
+Profile 1 was chosen per ADR-008. Measured 2026-12-12 on the M4 MacBook Air: median 68.4 ms per
+derivation (`testArgon2idProductionProfileBenchmark`; evidence in `docs/testing/evidence/`). Any
+change of parameters requires a new profile ID and new fixtures.
 
 ## 3. Key schedule
 

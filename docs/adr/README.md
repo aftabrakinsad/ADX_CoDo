@@ -9,7 +9,7 @@
 | [ADR-005](ADR-005.md) | Independently encrypted portable backups | Accepted |
 | [ADR-006](ADR-006.md) | Six-word recovery phrase from the EFF large wordlist | Accepted |
 | [ADR-007](ADR-007.md) | Reuse one phrase; re-enter it for every export | Accepted |
-| [ADR-008](ADR-008.md) | Argon2id profile 1: 64 MiB, 3 passes, 4 lanes | Accepted — benchmark pending |
+| [ADR-008](ADR-008.md) | Argon2id profile 1: 64 MiB, 3 passes, 4 lanes | Accepted — benchmarked 2026-12-12 (median 68.4 ms on M4) |
 | [ADR-009](ADR-009.md) | Restricted deterministic CBOR | Accepted |
 | [ADR-010](ADR-010.md) | Authenticated manifest; whole-file rollback is a documented limitation | Accepted |
 | [ADR-011](ADR-011.md) | Transactional import with explicit conflict resolution | Accepted |

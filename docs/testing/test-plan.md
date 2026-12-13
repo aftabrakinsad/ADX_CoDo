@@ -60,7 +60,7 @@ Hardware tests (Touch ID/Keychain) run inside the app: Settings ▸ Security dia
 
 | Area | Test |
 |---|---|
-| Parser robustness | `CBORTests.testRejectsNonCanonicalAndUnsupportedEncodings`, `testDepthLimit`, `testMutationFuzzNeverCrashes` (20 000 mutations), `testMutatedBackupsNeverCrashOrSucceed` (3 000 by default; 100 000 for the release gate) |
+| Parser robustness | `CBORTests.testRejectsNonCanonicalAndUnsupportedEncodings`, `testDepthLimit`, `testMutationFuzzNeverCrashes` (20 000 mutations), `testMutatedBackupsNeverCrashOrSucceed` (3 000 by default; 100 000 for the release gate — passed 2026-12-12) |
 | TOTP | `TOTPTests.testRFC6238Vectors` (all 18 RFC 6238 vectors), boundaries, Base32, otpauth URIs |
 | Interoperability | `FixtureInteropTests` — files produced by `tools/reference/sv_reference.py` (argon2-cffi, cbor2, cryptography) |
 | State machine | exhaustive state × event check |

@@ -3,7 +3,7 @@
 A personal, offline secrets vault for macOS: passwords, API keys, 2FA recovery codes, SSH private
 keys, secure notes and authenticator (TOTP) seeds, encrypted on your Mac and opened only with Touch ID.
 
-> **Status: builds on macOS 27.2; all 73 automated tests pass; signed build and Touch ID hardware tests pending**
+> **Status: builds and installs on macOS 27.2; all 74 automated tests and the 100k fuzz gate pass; Touch ID hardware tests pending**
 > Don't make it the only copy of critical secrets until the
 > [release checklist](docs/guides/release-checklist.md) is complete.
 
@@ -45,6 +45,8 @@ swift test                                    # automated tests
 brew install xcodegen
 cd App && SV_TEAM_ID=<your Team ID> xcodegen generate && open SecretVault.xcodeproj
 ```
+
+Install a verified Release build into /Applications: `zsh scripts/install-release.sh <Team ID>`.
 
 Full instructions: [docs/guides/building.md](docs/guides/building.md). Using it:
 [user guide](docs/guides/user-guide.md). If something goes wrong: [recovery runbook](docs/guides/recovery-runbook.md).

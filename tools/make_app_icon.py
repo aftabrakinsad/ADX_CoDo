@@ -1,4 +1,4 @@
-# Renders the Secret Vault app icon (original design) at 1024 px: python3 tools/make_app_icon.py out.png
+# Renders the Secret Vault app icon (original design) at 1024 px. Usage: python3 tools/make_app_icon.py out.png (needs cairocffi)
 import cairocffi as cairo, math, sys
 S = 1024
 surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, S, S)
