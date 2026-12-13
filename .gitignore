@@ -45,3 +45,12 @@ Thumbs.db
 *.njsproj
 *.sln
 *.sw?
+
+# Swift / Xcode
+.build/
+.swiftpm/
+*.xcodeproj/
+!App/*.xcodeproj/
+xcuserdata/
+DerivedData/
+*.xcresult

@@ -1,0 +1,256 @@
+import XCTest
+@testable import SecretVaultCore
+
+/// End-to-end behaviour of the engine with a simulated key store.
+final class VaultEngineTests: XCTestCase {
+    var dir: URL!
+    var keys: InMemoryKeyStore!
+    var engine: VaultEngine!
+    let phrase = try! RecoveryPhrase(parsing: "abacus zoom staple ladder violin nephew")
+    var clock: Int64 = 1_800_000_000_000
+
+    override func setUp() {
+        dir = temporaryDirectory()
+        keys = InMemoryKeyStore()
+        engine = makeEngine()
+    }
+
+    override func tearDown() { try? FileManager.default.removeItem(at: dir) }
+
+    func makeEngine() -> VaultEngine {
+        let e = VaultEngine(directory: dir, keyStore: keys)
+        e.backupProfile = .testOnlyFast
+        e.backupOpenOptions = BackupOpenOptions(allowTestProfiles: true)
+        e.now = { [unowned self] in self.clock }
+        return e
+    }
+
+    func createAndUnlock() throws {
+        try engine.createVault(phrase: phrase)
+        XCTAssertEqual(engine.state, .locked)
+        try engine.unlock()
+        XCTAssertEqual(engine.state, .unlocked)
+    }
+
+    func add(_ title: String, _ kind: SecretKind = .password) throws -> VaultRecord {
+        var r = try engine.makeNewRecord(kind: kind, title: title)
+        switch kind {
+        case .password: r.payload = .password(username: "u", password: "p-\(title)", website: "")
+        case .secureNote: r.payload = .secureNote(content: "note \(title)")
+        default: r = try makeRecord(kind, title: title, vault: r.originVault)
+        }
+        try engine.save(r)
+        return try engine.record(r.id)
+    }
+
+    func testCreateUnlockLockRelock() throws {
+        try createAndUnlock()
+        _ = try add("GitHub")
+        engine.lock(.backgrounded)
+        XCTAssertEqual(engine.state, .locked)
+        assertThrows(try engine.search()) { $0 == .locked }
+
+        let fresh = makeEngine()
+        XCTAssertEqual(fresh.state, .locked)
+        try fresh.unlock()
+        XCTAssertEqual(try fresh.search().map(\.title), ["GitHub"])
+    }
+
+    // AUTH-01: cancelled or failed authentication never grants access.
+    func testCancelAndFailureFailClosed() throws {
+        try engine.createVault(phrase: phrase)
+        for b in [InMemoryKeyStore.Behaviour.cancel, .fail, .lockout] {
+            keys.behaviour = b
+            XCTAssertThrowsError(try engine.unlock())
+            XCTAssertEqual(engine.state, .locked, "\(b)")
+            assertThrows(try engine.search()) { $0 == .locked }
+        }
+    }
+
+    // AUTH-02: enrollment change → recovery required, then restore from backup works.
+    func testBindingInvalidationLeadsToRecovery() throws {
+        try createAndUnlock()
+        let item = try add("Bank")
+        try engine.authorize(.export, reason: "test")
+        let backup = try engine.makeBackup(phrase: phrase)
+        engine.lock()
+
+        keys.behaviour = .invalidated
+        assertThrows(try engine.unlock()) { $0 == .keyNotFound }
+        guard case .recoveryRequired = engine.state else { return XCTFail("\(engine.state)") }
+
+        keys.behaviour = .succeed
+        try engine.restoreFromBackup(backup.data, phrase: phrase)
+        XCTAssertEqual(engine.state, .locked)
+        try engine.unlock()
+        XCTAssertEqual(try engine.record(item.id).title, "Bank")
+        XCTAssertFalse(engine.manifest!.hasUnbackedChanges, "restored content equals the backup")
+        let aside = try FileManager.default.contentsOfDirectory(atPath: dir.path).filter { $0.hasPrefix("vault-replaced-") }
+        XCTAssertEqual(aside.count, 1, "old vault kept, not deleted")
+    }
+
+    // AUTH-05: sensitive operations re-query the key store outside the grace window.
+    func testReauthorizationUsesKeyStore() throws {
+        try createAndUnlock()
+        let before = keys.loadCount
+        try engine.authorize(.reveal, reason: "r")
+        XCTAssertEqual(keys.loadCount, before, "within grace window")
+        clock += 31_000
+        try engine.authorize(.reveal, reason: "r")
+        XCTAssertEqual(keys.loadCount, before + 1)
+        try engine.authorize(.export, reason: "e")
+        XCTAssertEqual(keys.loadCount, before + 2, "export always re-authenticates")
+        keys.behaviour = .cancel
+        assertThrows(try engine.authorize(.destructive, reason: "d")) { $0 == .authorizationCancelled }
+    }
+
+    // BACKUP-06 / SEC-05: freshness tracking and export confirmation.
+    func testBackupFreshness() throws {
+        try createAndUnlock()
+        XCTAssertTrue(engine.manifest!.hasUnbackedChanges)
+        _ = try add("One")
+        let b = try engine.makeBackup(phrase: phrase)
+        XCTAssertTrue(engine.manifest!.hasUnbackedChanges, "producing bytes is not a completed export")
+        try engine.confirmBackupWritten(b.data, phrase: phrase, revision: b.revision)
+        XCTAssertFalse(engine.manifest!.hasUnbackedChanges)
+
+        var s = engine.settings!
+        s.idleTimeoutSeconds = 120
+        try engine.updateSettings(s)
+        XCTAssertFalse(engine.manifest!.hasUnbackedChanges, "settings are not backed-up content")
+
+        _ = try add("Two")
+        XCTAssertTrue(engine.manifest!.hasUnbackedChanges)
+        // A stale backup cannot be confirmed as current.
+        assertThrows(try engine.confirmBackupWritten(b.data, phrase: phrase, revision: engine.manifest!.revision))
+    }
+
+    func testExportRequiresThisVaultsPhrase() throws {
+        try createAndUnlock()
+        let other = try RecoveryPhrase(parsing: "zoom zoom zoom zoom zoom zoom")
+        assertThrows(try engine.makeBackup(phrase: other)) { $0 == .recoveryPhraseMismatch }
+    }
+
+    func testImportMergeIsAtomicAndVerified() throws {
+        try createAndUnlock()
+        let shared = try add("Shared")
+        let b = try engine.makeBackup(phrase: phrase)
+
+        var edited = shared
+        edited.payload = .password(username: "u", password: "changed-here", website: "")
+        try engine.save(edited)
+        _ = try add("Only here")
+
+        let plan = try engine.planImport(b.data, phrase: phrase)
+        XCTAssertEqual(plan.conflicts.count, 1)
+        XCTAssertEqual(plan.localOnlyCount, 1)
+        assertThrows(try engine.applyImport(plan, resolutions: [:])) { $0 == .importConflictUnresolved }
+        XCTAssertEqual(try engine.search().count, 2, "nothing changed after refused import")
+
+        XCTAssertEqual(try engine.applyImport(plan, resolutions: [shared.id: .keepBoth]), 1)
+        XCTAssertEqual(Set(try engine.search().map(\.title)), ["Shared", "Shared (imported)", "Only here"])
+        XCTAssertTrue(engine.manifest!.events.contains { $0.type == "import" })
+    }
+
+    func testTrashLifecycleAndExpiry() throws {
+        try createAndUnlock()
+        let a = try add("A")
+        let b = try add("B")
+        try engine.moveToTrash(a.id)
+        XCTAssertEqual(try engine.search().map(\.title), ["B"])
+        XCTAssertEqual(try engine.search(trashed: true).map(\.title), ["A"])
+        try engine.restoreFromTrash(a.id)
+        XCTAssertEqual(try engine.search().count, 2)
+
+        try engine.moveToTrash(a.id)
+        try engine.purge([b.id])   // not in trash → ignored
+        XCTAssertNoThrow(try engine.record(b.id))
+        clock += 31 * 86_400_000
+        try engine.purgeExpiredTrash()
+        assertThrows(try engine.record(a.id)) { $0 == .recordNotFound }
+    }
+
+    func testSearchCoversMetadataNotSecrets() throws {
+        try createAndUnlock()
+        var r = try engine.makeNewRecord(kind: .password, title: "Mail")
+        r.payload = .password(username: "alice@example.com", password: "hunter2-secret", website: "mail.example.com")
+        r.tags = ["personal"]
+        try engine.save(r)
+        XCTAssertEqual(try engine.search("alice").count, 1)
+        XCTAssertEqual(try engine.search("PERSONAL").count, 1)
+        XCTAssertEqual(try engine.search("hunter2").count, 0, "secret values are not searchable")
+        XCTAssertEqual(try engine.search(kind: .totp).count, 0)
+        XCTAssertEqual(try engine.allTags(), ["personal"])
+    }
+
+    func testEditBumpsRevisionAndKeepsCreation() throws {
+        try createAndUnlock()
+        let r = try add("X")
+        var e = r
+        e.title = "Y"
+        e.createdAt = 0   // attempts to change creation time are ignored
+        clock += 5_000
+        try engine.save(e)
+        let saved = try engine.record(r.id)
+        XCTAssertEqual(saved.revision, r.revision + 1)
+        XCTAssertEqual(saved.createdAt, r.createdAt)
+        XCTAssertEqual(saved.updatedAt, clock)
+    }
+
+    func testRecoveryDrill() throws {
+        try createAndUnlock()
+        _ = try add("One")
+        let b = try engine.makeBackup(phrase: phrase)
+        _ = try add("Two")
+        let report = try engine.recoveryDrill(b.data, phrase: phrase)
+        XCTAssertEqual(report.matching, 1)
+        XCTAssertEqual(report.onlyInVault, 1)
+        XCTAssertFalse(report.isCurrent)
+        XCTAssertNotNil(engine.manifest!.lastVerifiedDrillAt)
+    }
+
+    func testKeyRotation() throws {
+        try createAndUnlock()
+        let r = try add("Rotate me")
+        try engine.rotateKey()
+        XCTAssertEqual(keys.itemCount, 1, "old key removed")
+        engine.lock()
+        try engine.unlock()
+        XCTAssertEqual(try engine.record(r.id).title, "Rotate me")
+        XCTAssertNoThrow(try engine.makeBackup(phrase: phrase), "phrase still valid after rotation")
+    }
+
+    func testDestroyVault() throws {
+        try createAndUnlock()
+        try engine.destroyVault()
+        XCTAssertEqual(engine.state, .noVault)
+        XCTAssertFalse(engine.vaultExists)
+        XCTAssertEqual(keys.itemCount, 0)
+    }
+
+    func testRestoreRefusedWhileVaultUsable() throws {
+        try createAndUnlock()
+        let b = try engine.makeBackup(phrase: phrase)
+        assertThrows(try engine.restoreFromBackup(b.data, phrase: phrase)) {
+            if case .policyDenied = $0 { return true }; return false
+        }
+    }
+
+    func testCreateFailureRemovesKey() throws {
+        engine.faults = FailingWrite(.beforeRename)
+        XCTAssertThrowsError(try engine.createVault(phrase: phrase))
+        XCTAssertEqual(keys.itemCount, 0)
+        XCTAssertFalse(engine.vaultExists)
+    }
+
+    func testIntegrityFailureState() throws {
+        try createAndUnlock()
+        _ = try add("A")
+        engine.lock()
+        var data = try Data(contentsOf: engine.vaultURL)
+        data[data.count - 1] ^= 1
+        try data.write(to: engine.vaultURL)
+        XCTAssertThrowsError(try engine.unlock())
+        guard case .integrityError = engine.state else { return XCTFail("\(engine.state)") }
+    }
+}
