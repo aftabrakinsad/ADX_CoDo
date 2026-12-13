@@ -72,16 +72,17 @@ final class AppModel: ObservableObject {
 
     /// Which column a compact (iPhone) layout starts on.
     var initialCompactColumn: NavigationSplitViewColumn {
+        // On iPhone the item list is the split view's first column; on the Mac it is the middle one.
+        let list: NavigationSplitViewColumn = Platform.isMac ? .content : .sidebar
         #if DEBUG
         if let demo {
             switch demo.compactColumn {
-            case .sidebar: return .sidebar
-            case .content: return .content
+            case .sidebar, .content: return list
             case .detail: return .detail
             }
         }
         #endif
-        return selection == nil ? .content : .detail
+        return selection == nil ? list : .detail
     }
 
     convenience init() {

@@ -4,9 +4,9 @@ import SwiftUI
 
 struct MainView: View {
     @EnvironmentObject var model: AppModel
-    /// Mac: all three columns. iPhone/iPad: list + detail; the sidebar opens from its toolbar button.
-    /// (Three columns in iPad portrait make the list overlap the detail.)
-    @State private var columns: NavigationSplitViewVisibility = Platform.isMac ? .all : .doubleColumn
+    /// Mac: three columns (sidebar, list, detail). iPhone/iPad: two columns (list, detail) with the
+    /// sidebar's contents in a Vault menu — iPadOS overlays a third column in portrait, which overlaps.
+    @State private var columns: NavigationSplitViewVisibility = .all
     @State private var compactColumn: NavigationSplitViewColumn
 
     init(initialCompactColumn: NavigationSplitViewColumn = .content) {
@@ -14,50 +14,100 @@ struct MainView: View {
     }
 
     var body: some View {
-        NavigationSplitView(columnVisibility: $columns, preferredCompactColumn: $compactColumn) {
-            Sidebar(compactColumn: $compactColumn)
-                .navigationTitle("Secret Vault")
+        split
+            .sheet(item: $model.sheet) { s in
+                Group {
+                    switch s {
+                    case .edit(let r, let isNew): RecordEditor(original: r, isNew: isNew)
+                    case .export: ExportSheet()
+                    case .importBackup: ImportSheet()
+                    case .settings: SettingsSheet()
+                    case .drill: DrillSheet()
+                    case .diagnostics: DiagnosticsSheet()
+                    }
+                }
+                .modifier(SheetTracking())
+                .environmentObject(model)
+            }
+            .onChange(of: model.selection) { _, sel in
+                if sel != nil { compactColumn = .detail }
+            }
+    }
+
+    @ViewBuilder private var split: some View {
+        #if os(macOS)
+        NavigationSplitView(columnVisibility: $columns) {
+            Sidebar()
                 .navigationSplitViewColumnWidth(min: 200, ideal: 230, max: 300)
         } content: {
-            ItemList(compactColumn: $compactColumn)
+            ItemList()
                 .navigationTitle(model.filterTitle)
                 .navigationSplitViewColumnWidth(min: 240, ideal: 300, max: 420)
-                #if os(iOS)
-                .searchable(text: $model.searchText, placement: .navigationBarDrawer(displayMode: .always),
-                            prompt: "Search titles, tags, users")
-                #else
                 .searchable(text: $model.searchText, prompt: "Search titles, tags, users")
-                #endif
         } detail: {
-            NavigationStack {
-                if let id = model.selection, let record = model.records.first(where: { $0.id == id }) {
-                    RecordDetail(record: record)
-                } else {
-                    ContentUnavailableView("Select an item", systemImage: "lock.rectangle.stack",
-                                           description: Text("Choose an item to see its details."))
-                }
-            }
+            detail
         }
         .navigationSplitViewStyle(.balanced)
-        .sheet(item: $model.sheet) { s in
-            Group {
-                switch s {
-                case .edit(let r, let isNew): RecordEditor(original: r, isNew: isNew)
-                case .export: ExportSheet()
-                case .importBackup: ImportSheet()
-                case .settings: SettingsSheet()
-                case .drill: DrillSheet()
-                case .diagnostics: DiagnosticsSheet()
-                }
-            }
-            .modifier(SheetTracking())
-            .environmentObject(model)
+        #else
+        NavigationSplitView(columnVisibility: $columns, preferredCompactColumn: $compactColumn) {
+            ItemList()
+                .navigationTitle(model.filterTitle)
+                .navigationSplitViewColumnWidth(min: 300, ideal: 340, max: 420)
+                .searchable(text: $model.searchText, placement: .navigationBarDrawer(displayMode: .always),
+                            prompt: "Search titles, tags, users")
+                .toolbar { ToolbarItem(placement: .topBarLeading) { VaultMenu() } }
+        } detail: {
+            detail
         }
-        .onChange(of: model.selection) { _, sel in
-            if sel != nil { compactColumn = .detail }
+        .navigationSplitViewStyle(.balanced)
+        #endif
+    }
+
+    private var detail: some View {
+        NavigationStack {
+            if let id = model.selection, let record = model.records.first(where: { $0.id == id }) {
+                RecordDetail(record: record)
+            } else {
+                ContentUnavailableView("Select an item", systemImage: "lock.rectangle.stack",
+                                       description: Text("Choose an item to see its details."))
+            }
         }
     }
 }
+
+#if os(iOS)
+/// iPhone/iPad equivalent of the Mac sidebar: filters, backup actions, settings and lock.
+struct VaultMenu: View {
+    @EnvironmentObject var model: AppModel
+
+    var body: some View {
+        Menu {
+            Picker("Show", selection: $model.filter) {
+                Label("All Items (\(model.activeCount))", systemImage: "tray.full").tag(SidebarFilter.all)
+                ForEach(SecretKind.allCases) { k in
+                    Label("\(k.displayName) (\(model.count(k)))", systemImage: k.systemImage).tag(SidebarFilter.kind(k))
+                }
+                ForEach(model.allTags, id: \.self) { t in
+                    Label(t, systemImage: "tag").tag(SidebarFilter.tag(t))
+                }
+                Label("Trash (\(model.trashCount))", systemImage: "trash").tag(SidebarFilter.trash)
+            }
+            .pickerStyle(.inline)
+            Section(model.manifest?.lastExport.map { "Backup · last export \(Format.date($0.at))" } ?? "Backup · never exported") {
+                Button { model.sheet = .export } label: { Label("Export Backup…", systemImage: "square.and.arrow.up") }
+                Button { model.sheet = .importBackup } label: { Label("Import Backup…", systemImage: "square.and.arrow.down") }
+                Button { model.sheet = .drill } label: { Label("Recovery Drill…", systemImage: "checkmark.shield") }
+            }
+            Section {
+                Button { model.sheet = .settings } label: { Label("Settings…", systemImage: "gearshape") }
+                Button { model.lock() } label: { Label("Lock Now", systemImage: "lock") }
+            }
+        } label: {
+            Label("Vault", systemImage: "line.3.horizontal.decrease.circle")
+        }
+    }
+}
+#endif
 
 struct NewItemMenu: View {
     @EnvironmentObject var model: AppModel
@@ -94,13 +144,9 @@ struct BackupBanner: View {
 
 struct Sidebar: View {
     @EnvironmentObject var model: AppModel
-    @Binding var compactColumn: NavigationSplitViewColumn
 
     var body: some View {
-        List(selection: Binding<SidebarFilter?>(get: { model.filter }, set: { f in
-            model.filter = f ?? .all
-            compactColumn = .content
-        })) {
+        List(selection: Binding<SidebarFilter?>(get: { model.filter }, set: { model.filter = $0 ?? .all })) {
             Section("Vault") {
                 row(.all, "All Items", "tray.full", model.activeCount)
                 ForEach(SecretKind.allCases) { k in row(.kind(k), k.displayName, k.systemImage, model.count(k)) }
@@ -153,7 +199,6 @@ enum Format {
 
 struct ItemList: View {
     @EnvironmentObject var model: AppModel
-    @Binding var compactColumn: NavigationSplitViewColumn
     @ScaledMetric(relativeTo: .body) private var iconWidth: CGFloat = 24
 
     var body: some View {
