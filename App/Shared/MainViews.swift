@@ -4,7 +4,9 @@ import SwiftUI
 
 struct MainView: View {
     @EnvironmentObject var model: AppModel
-    @State private var columns: NavigationSplitViewVisibility = .all
+    /// Mac: all three columns. iPhone/iPad: list + detail; the sidebar opens from its toolbar button.
+    /// (Three columns in iPad portrait make the list overlap the detail.)
+    @State private var columns: NavigationSplitViewVisibility = Platform.isMac ? .all : .doubleColumn
     @State private var compactColumn: NavigationSplitViewColumn
 
     init(initialCompactColumn: NavigationSplitViewColumn = .content) {
