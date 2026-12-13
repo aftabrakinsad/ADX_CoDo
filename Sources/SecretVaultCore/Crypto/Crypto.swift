@@ -55,7 +55,9 @@ public enum AEAD {
         guard nonceBytes.count == nonceLength else { throw VaultError.unsafeParameters("nonce length") }
         do {
             let box = try AES.GCM.seal(plaintext, using: key, nonce: AES.GCM.Nonce(data: nonceBytes), authenticating: aad)
-            return SealedParts(nonce: nonceBytes, ciphertext: box.ciphertext, tag: box.tag)
+            // CryptoKit returns slices of a combined buffer (non-zero startIndex); copy so
+            // callers can index from 0 safely.
+            return SealedParts(nonce: Data(nonceBytes), ciphertext: Data(box.ciphertext), tag: Data(box.tag))
         } catch {
             throw VaultError.keyDerivationFailed("AES-GCM seal failed")
         }

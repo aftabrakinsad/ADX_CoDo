@@ -101,7 +101,7 @@ public enum Bytes {
 
     /// Best-effort overwrite. Swift and Foundation may hold other copies; see docs/security/residual-risks.md.
     public static func wipe(_ data: inout Data) {
-        data.resetBytes(in: 0..<data.count)
+        data.resetBytes(in: data.startIndex..<data.endIndex)
     }
 
     public static func wipe(_ bytes: inout [UInt8]) {
