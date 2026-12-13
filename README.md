@@ -3,7 +3,7 @@
 A personal, offline secrets vault for macOS: passwords, API keys, 2FA recovery codes, SSH private
 keys, secure notes and authenticator (TOTP) seeds, encrypted on your Mac and opened only with Touch ID.
 
-> **Status: code complete; build, test and Touch ID hardware verification pending**
+> **Status: builds on macOS 27.2; all 73 automated tests pass; signed build and Touch ID hardware tests pending**
 > Don't make it the only copy of critical secrets until the
 > [release checklist](docs/guides/release-checklist.md) is complete.
 

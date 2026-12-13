@@ -1,6 +1,6 @@
 # F12: Tags, notes and custom fields
 
-**Status:** Implemented · tests written · build and hardware verification pending
+**Status:** Implemented · automated tests pass on M4 (2026-12-12, [evidence](../testing/evidence/2026-12-12-1237666/README.md)) · Touch ID hardware tests pending
 
 ## Purpose
 
