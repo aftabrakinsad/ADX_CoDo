@@ -13,11 +13,11 @@ struct SettingsSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    Stepper("Lock after \(s.idleTimeoutSeconds) seconds idle", value: $s.idleTimeoutSeconds,
+                    AdaptiveStepper("Lock after \(s.idleTimeoutSeconds) seconds idle", value: $s.idleTimeoutSeconds,
                             in: VaultSettings.idleTimeoutRange, step: 15)
                     Text("The vault also locks immediately when you leave the app, and when the device sleeps or locks.")
                         .font(.caption).foregroundStyle(.secondary)
-                    Stepper(s.revealGraceSeconds == 0 ? "\(model.biometryName) for every reveal or copy"
+                    AdaptiveStepper(s.revealGraceSeconds == 0 ? "\(model.biometryName) for every reveal or copy"
                                                       : "Reuse \(model.biometryName) for \(s.revealGraceSeconds)s",
                             value: $s.revealGraceSeconds, in: VaultSettings.revealGraceRange, step: 15)
                     Text("Export, permanent deletion, settings and key rotation always ask for \(model.biometryName).")
@@ -38,7 +38,7 @@ struct SettingsSheet: View {
                     Text("Copies are kept on this device only and expire automatically.")
                         .font(.caption).foregroundStyle(.secondary)
                     #endif
-                    Stepper("Clear after \(s.clipboardClearSeconds) seconds", value: $s.clipboardClearSeconds,
+                    AdaptiveStepper("Clear after \(s.clipboardClearSeconds) seconds", value: $s.clipboardClearSeconds,
                             in: VaultSettings.clipboardClearRange, step: 5)
                 } header: { Text("Clipboard") }
 
@@ -265,4 +265,29 @@ struct DiagnosticsSheet: View {
             .overlay(Capsule().stroke(color.opacity(0.6)))
     }
     #endif
+}
+
+/// A stepper whose label sits above the − / + control at accessibility text
+/// sizes, so a long label never gets squeezed into a narrow column beside it.
+struct AdaptiveStepper: View {
+    let title: String
+    @Binding var value: Int
+    let range: ClosedRange<Int>
+    let step: Int
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    init(_ title: String, value: Binding<Int>, in range: ClosedRange<Int>, step: Int) {
+        self.title = title; self._value = value; self.range = range; self.step = step
+    }
+
+    var body: some View {
+        if typeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(title).fixedSize(horizontal: false, vertical: true)
+                Stepper(title, value: $value, in: range, step: step).labelsHidden()
+            }
+        } else {
+            Stepper(title, value: $value, in: range, step: step)
+        }
+    }
 }

@@ -87,7 +87,7 @@ struct ImportSheet: View {
                 if let plan { preview(plan) } else { chooser }
             }
             .formStyle(.grouped)
-            .navigationTitle(plan == nil ? "Import Backup" : "Review Import")
+            .navigationTitle(plan == nil ? "Import" : "Review")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif

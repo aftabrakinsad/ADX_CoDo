@@ -215,7 +215,8 @@ struct ItemList: View {
                             .foregroundStyle(.secondary)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(r.title).lineLimit(2)
-                            Text(subtitle(r)).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                            Text(subtitle(r)).font(.caption).foregroundStyle(.secondary)
+                                .lineLimit(r.deletedAt == nil ? 1 : 3).truncationMode(.middle)
                         }
                     }
                     .padding(.vertical, 2)
