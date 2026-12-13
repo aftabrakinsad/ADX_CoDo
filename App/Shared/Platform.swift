@@ -134,3 +134,47 @@ struct CenteredScroll<Content: View>: View {
         }
     }
 }
+
+/// A secondary + primary button pair. Side by side (secondary left, primary right) when they fit;
+/// otherwise stacked with the primary action first and both full-width — never a gap, never overlap.
+struct ActionRow<Secondary: View, Primary: View>: View {
+    @ViewBuilder var secondary: () -> Secondary
+    @ViewBuilder var primary: () -> Primary
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 12) {
+                secondary().fixedSize()
+                Spacer(minLength: 12)
+                primary().fixedSize()
+            }
+            VStack(spacing: 10) {
+                primary().frame(maxWidth: .infinity)
+                secondary().frame(maxWidth: .infinity)
+            }
+        }
+    }
+}
+
+/// Shows an identifier or secret exactly as stored on one line and scrolls sideways when it is
+/// longer than the space. (Wrapping lets the system insert hyphens into emails, URLs and keys,
+/// which would display a value that differs from the real one.)
+struct ExactValueText: View {
+    let text: String
+    var monospaced = false
+    var selectable = false
+    var multiline = false   // keep the value's own line breaks (e.g. SSH keys), never wrap
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            Group {
+                if selectable { Text(text).textSelection(.enabled) } else { Text(text) }
+            }
+            .font(monospaced ? .system(.body, design: .monospaced) : .body)
+            .lineLimit(multiline ? nil : 1)
+            .fixedSize()
+            .padding(.vertical, 1)
+        }
+        .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+    }
+}

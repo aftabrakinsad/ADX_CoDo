@@ -84,8 +84,7 @@ struct RecordEditor: View {
                     ForEach($custom) { $f in
                         VStack(alignment: .leading, spacing: 8) {
                             HStack(spacing: 8) {
-                                TextField("Label", text: $f.label)
-                                Toggle("Hidden", isOn: $f.concealed).checkboxStyle().fixedSize()
+                                TextField("Field name", text: $f.label)
                                 Button(role: .destructive) { custom.removeAll { $0.id == f.id } } label: {
                                     Image(systemName: "minus.circle").accessibilityLabel("Remove field")
                                 }
@@ -95,7 +94,9 @@ struct RecordEditor: View {
                                 if f.concealed { SecureField("Value", text: $f.value) } else { TextField("Value", text: $f.value) }
                             }
                             .secretTextInput()
+                            Toggle("Hide this value", isOn: $f.concealed)
                         }
+                        .padding(.vertical, 2)
                     }
                     Button("Add field") {
                         if let id = try? RecordID.random() { custom.append(CustomField(id: id, label: "", value: "", concealed: true)) }
@@ -114,7 +115,7 @@ struct RecordEditor: View {
                 }
             }
             .formStyle(.grouped)
-            .navigationTitle(isNew ? "New \(original.kind.displayName)" : "Edit \(original.kind.displayName)")
+            .navigationTitle(isNew ? "New \(original.kind.shortName)" : "Edit \(original.kind.shortName)")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif

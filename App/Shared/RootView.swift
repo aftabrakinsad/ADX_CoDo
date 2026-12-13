@@ -14,7 +14,7 @@ struct RootView: View {
             case .locked, .authenticating:
                 LockedView()
             case .unlocked:
-                MainView()
+                MainView(initialCompactColumn: model.initialCompactColumn)
             case .recoveryRequired(let message):
                 RecoveryView(title: "Recovery required", message: message, isIntegrity: false)
             case .integrityError(let message):
@@ -90,8 +90,14 @@ struct LockedView: View {
                 Button {
                     Task { await model.unlock() }
                 } label: {
-                    Label("Unlock with \(model.biometryName)", systemImage: model.biometry.kind == "Face ID" ? "faceid" : "touchid")
-                        .frame(maxWidth: 280)
+                    Label {
+                        Text("Unlock with \(model.biometryName)")
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+                    } icon: {
+                        Image(systemName: model.biometry.kind == "Face ID" ? "faceid" : "touchid")
+                    }
+                    .frame(maxWidth: 320)
                 }
                 .controlSize(.large)
                 .buttonStyle(.borderedProminent)

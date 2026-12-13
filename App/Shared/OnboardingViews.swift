@@ -52,6 +52,7 @@ struct OnboardingView: View {
     @State private var answers: [Int: String] = [:]
     @State private var showRestore = false
     @State private var didApplyDemo = false
+    @ScaledMetric(relativeTo: .title3) private var wordCellMin: CGFloat = 150
     private let signing = SigningInfo.current()
 
     var body: some View {
@@ -114,9 +115,9 @@ struct OnboardingView: View {
             Text("You'll get a six-word recovery phrase. It's the only way back in if this \(Platform.deviceNoun) is lost or its \(model.biometryName) data changes, so write it down on paper.")
                 .font(.callout)
                 .fixedSize(horizontal: false, vertical: true)
-            AdaptiveStack(spacing: 12) {
+            ActionRow {
                 Button("Restore from a backup…") { showRestore = true }
-                Spacer(minLength: 0)
+            } primary: {
                 Button("Create a new vault") {
                     phrase = try? RecoveryPhrase.generate()
                     step = .phrase
@@ -134,12 +135,12 @@ struct OnboardingView: View {
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             if let phrase {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 10)], spacing: 10) {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: wordCellMin), spacing: 10)], spacing: 10) {
                     ForEach(Array(phrase.words.enumerated()), id: \.offset) { i, w in
                         HStack(spacing: 8) {
                             Text("\(i + 1).").foregroundStyle(.secondary).monospacedDigit()
                             Text(w).font(.system(.title3, design: .monospaced))
-                                .lineLimit(1).minimumScaleFactor(0.6)
+                                .lineLimit(1).minimumScaleFactor(0.8)
                             Spacer(minLength: 0)
                         }
                         .padding(10)
@@ -151,9 +152,9 @@ struct OnboardingView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             Toggle("I wrote the six words down on paper", isOn: $wroteItDown)
-            AdaptiveStack(spacing: 12) {
+            ActionRow {
                 Button("Back") { step = .welcome; wroteItDown = false }
-                Spacer(minLength: 0)
+            } primary: {
                 Button("Continue") {
                     positions = (try? RecoveryPhrase.verificationPositions()) ?? [1, 3, 6]
                     answers = [:]
@@ -170,17 +171,18 @@ struct OnboardingView: View {
             Text("Confirm your phrase").font(.title.weight(.semibold))
             Text("Type the requested words from your paper copy.").foregroundStyle(.secondary)
             ForEach(positions, id: \.self) { pos in
-                LabeledContent("Word \(pos)") {
+                AdaptiveStack(spacing: 8) {
+                    Text("Word \(pos)").frame(minWidth: 70, alignment: .leading)
                     TextField("word \(pos)", text: Binding(get: { answers[pos] ?? "" }, set: { answers[pos] = $0 }))
                         .textFieldStyle(.roundedBorder)
                         .font(.system(.body, design: .monospaced))
                         .secretTextInput()
-                        .frame(maxWidth: 240)
+                        .frame(minWidth: 160, maxWidth: 280)
                 }
             }
-            AdaptiveStack(spacing: 12) {
+            ActionRow {
                 Button("Show the phrase again") { step = .phrase; wroteItDown = false }
-                Spacer(minLength: 0)
+            } primary: {
                 Button("Create vault") {
                     guard let phrase else { return }
                     Task {

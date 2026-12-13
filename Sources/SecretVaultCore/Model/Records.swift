@@ -39,6 +39,18 @@ public enum SecretKind: String, CaseIterable, Sendable, Identifiable {
         }
     }
 
+    /// Compact name for navigation titles on narrow screens.
+    public var shortName: String {
+        switch self {
+        case .password: return "Password"
+        case .apiKey: return "API Key"
+        case .recoveryCodes: return "Recovery Codes"
+        case .sshPrivateKey: return "SSH Key"
+        case .secureNote: return "Note"
+        case .totp: return "2FA Code"
+        }
+    }
+
     public var systemImage: String {
         switch self {
         case .password: return "key.fill"

@@ -5,7 +5,11 @@ import SwiftUI
 struct MainView: View {
     @EnvironmentObject var model: AppModel
     @State private var columns: NavigationSplitViewVisibility = .all
-    @State private var compactColumn: NavigationSplitViewColumn = .content
+    @State private var compactColumn: NavigationSplitViewColumn
+
+    init(initialCompactColumn: NavigationSplitViewColumn = .content) {
+        _compactColumn = State(initialValue: initialCompactColumn)
+    }
 
     var body: some View {
         NavigationSplitView(columnVisibility: $columns, preferredCompactColumn: $compactColumn) {
@@ -16,7 +20,12 @@ struct MainView: View {
             ItemList(compactColumn: $compactColumn)
                 .navigationTitle(model.filterTitle)
                 .navigationSplitViewColumnWidth(min: 240, ideal: 300, max: 420)
+                #if os(iOS)
+                .searchable(text: $model.searchText, placement: .navigationBarDrawer(displayMode: .always),
+                            prompt: "Search titles, tags, users")
+                #else
                 .searchable(text: $model.searchText, prompt: "Search titles, tags, users")
+                #endif
         } detail: {
             NavigationStack {
                 if let id = model.selection, let record = model.records.first(where: { $0.id == id }) {
@@ -44,17 +53,6 @@ struct MainView: View {
         }
         .onChange(of: model.selection) { _, sel in
             if sel != nil { compactColumn = .detail }
-        }
-        .onAppear {
-            #if DEBUG
-            if let demo = model.demo {
-                switch demo.compactColumn {
-                case .sidebar: compactColumn = .sidebar
-                case .content: compactColumn = .content
-                case .detail: compactColumn = .detail
-                }
-            }
-            #endif
         }
     }
 }
@@ -154,6 +152,7 @@ enum Format {
 struct ItemList: View {
     @EnvironmentObject var model: AppModel
     @Binding var compactColumn: NavigationSplitViewColumn
+    @ScaledMetric(relativeTo: .body) private var iconWidth: CGFloat = 24
 
     var body: some View {
         let items = model.visibleRecords
@@ -165,7 +164,7 @@ struct ItemList: View {
                 ForEach(items) { r in
                     HStack(spacing: 12) {
                         Image(systemName: r.kind.systemImage)
-                            .frame(width: 22)
+                            .frame(width: iconWidth)
                             .foregroundStyle(.secondary)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(r.title).lineLimit(2)
@@ -269,7 +268,7 @@ struct RecordDetail: View {
             .frame(maxWidth: 760, alignment: .leading)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .navigationTitle(record.kind.displayName)
+        .navigationTitle(record.kind.shortName)
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
@@ -373,7 +372,8 @@ struct FlowLayout: Layout {
 }
 
 /// One value with reveal (biometric check, auto-hides after 30 s) and copy.
-/// The value and its buttons sit side by side when they fit, otherwise stacked.
+/// Identifiers and secrets are shown exactly (one line, scrolls sideways — never hyphenated);
+/// prose notes wrap. Value and buttons sit side by side when there is room, otherwise stacked.
 struct SecretRow: View {
     @EnvironmentObject var model: AppModel
     let label: String
@@ -383,21 +383,24 @@ struct SecretRow: View {
     var monospaced = false
     var multiline = false
 
+    /// Notes are prose: wrap them. Everything else (usernames, URLs, keys, tokens) is exact text.
+    private var isProse: Bool { multiline && !monospaced }
+
     var body: some View {
         let shown = !concealed || model.isRevealed(revealKey)
         VStack(alignment: .leading, spacing: 6) {
             Text(label).font(.caption).foregroundStyle(.secondary)
-            if multiline && shown {
-                valueText(shown)
+            if multiline {
+                valueView(shown)
                 buttons(shown)
             } else {
                 ViewThatFits(in: .horizontal) {
-                    HStack(alignment: .firstTextBaseline, spacing: 10) {
-                        valueText(shown).frame(maxWidth: .infinity, alignment: .leading)
+                    HStack(alignment: .center, spacing: 10) {
+                        valueView(shown).frame(minWidth: 200, maxWidth: .infinity, alignment: .leading)
                         buttons(shown)
                     }
                     VStack(alignment: .leading, spacing: 8) {
-                        valueText(shown)
+                        valueView(shown)
                         buttons(shown)
                     }
                 }
@@ -405,19 +408,18 @@ struct SecretRow: View {
         }
     }
 
-    @ViewBuilder private func valueText(_ shown: Bool) -> some View {
-        Group {
-            if !shown {
-                Text(String(repeating: "•", count: 12))
-            } else if concealed {
-                Text(value)   // no text selection for secrets: copying goes through the clipboard policy
-            } else {
-                Text(value).textSelection(.enabled)
+    @ViewBuilder private func valueView(_ shown: Bool) -> some View {
+        if !shown {
+            Text(String(repeating: "•", count: 12)).accessibilityLabel("\(label), hidden")
+        } else if isProse {
+            Group {
+                if concealed { Text(value) } else { Text(value).textSelection(.enabled) }
             }
+            .fixedSize(horizontal: false, vertical: true)
+        } else {
+            // No text selection for concealed values: copying goes through the clipboard policy.
+            ExactValueText(text: value, monospaced: monospaced, selectable: !concealed, multiline: multiline)
         }
-        .font(monospaced || multiline ? .system(.body, design: .monospaced) : .body)
-        .lineLimit(multiline ? nil : 4)
-        .fixedSize(horizontal: false, vertical: true)
     }
 
     private func buttons(_ shown: Bool) -> some View {
@@ -498,11 +500,8 @@ struct TOTPView: View {
         let shown = model.isRevealed(key)
         GroupBox {
             VStack(alignment: .leading, spacing: 12) {
-                if !issuer.isEmpty || !account.isEmpty {
-                    Text([issuer, account].filter { !$0.isEmpty }.joined(separator: " · "))
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
+                if !issuer.isEmpty { Text(issuer).font(.headline) }
+                if !account.isEmpty { ExactValueText(text: account, selectable: true).foregroundStyle(.secondary) }
                 TimelineView(.periodic(from: .now, by: 1)) { ctx in
                     let t = Int64(ctx.date.timeIntervalSince1970)
                     let code = (try? TOTP.code(params, unixTime: t)) ?? "------"

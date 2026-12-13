@@ -46,7 +46,7 @@ public struct AuthStateMachine: Sendable {
         case (.locked, .unlockRequested):
             next = .authenticating
         case (.locked, .bindingInvalidated), (.authenticating, .bindingInvalidated):
-            next = .recoveryRequired("The vault key is no longer available on this Mac.")
+            next = .recoveryRequired("The vault key is no longer available on this device.")
 
         case (.authenticating, .authSucceeded):
             next = .unlocked

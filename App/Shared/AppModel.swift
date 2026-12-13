@@ -70,6 +70,20 @@ final class AppModel: ObservableObject {
 
     var biometryName: String { biometry.kind == "None" ? "biometrics" : biometry.kind }
 
+    /// Which column a compact (iPhone) layout starts on.
+    var initialCompactColumn: NavigationSplitViewColumn {
+        #if DEBUG
+        if let demo {
+            switch demo.compactColumn {
+            case .sidebar: return .sidebar
+            case .content: return .content
+            case .detail: return .detail
+            }
+        }
+        #endif
+        return selection == nil ? .content : .detail
+    }
+
     convenience init() {
         #if DEBUG
         if let demo = DemoConfig.fromLaunchArguments() {

@@ -27,8 +27,11 @@ public struct ImportItem: Identifiable, Equatable, Sendable {
         if incoming.kind != local.kind { h.append("Different item types") }
         if incoming.title != local.title { h.append("Titles differ") }
         if incoming.payload != local.payload { h.append("Secret content differs") }
+        if incoming.notes != local.notes || incoming.tags != local.tags || incoming.customFields != local.customFields {
+            h.append("Notes, tags or custom fields differ")
+        }
         if incoming.revision > local.revision { h.append("Backup copy has a higher revision") }
-        if incoming.revision < local.revision { h.append("This Mac's copy has a higher revision") }
+        if incoming.revision < local.revision { h.append("This device's copy has a higher revision") }
         return h
     }
 }
