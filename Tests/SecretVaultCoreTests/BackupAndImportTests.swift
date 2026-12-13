@@ -74,6 +74,7 @@ final class BackupFormatTests: XCTestCase {
         let data = try BackupFormat.seal(try snapshot(2), phrase: phrase, profile: .testOnlyFast)
         var rng = SeededRNG(state: 42)
         let iterations = Int(ProcessInfo.processInfo.environment["SV_FUZZ_ITERATIONS"] ?? "") ?? 3_000
+        var reachedDecryption = 0
         for _ in 0..<iterations {
             var m = data
             for _ in 0..<Int.random(in: 1...3, using: &rng) {
@@ -86,8 +87,10 @@ final class BackupFormatTests: XCTestCase {
                 if m.isEmpty { break }
             }
             if m == data { continue }
+            if (try? BackupFormat.preflight(m, options: testOptions)) != nil { reachedDecryption += 1 }
             XCTAssertThrowsError(try BackupFormat.open(m, phrase: phrase, options: testOptions))
         }
+        print("SV-FUZZ backup iterations=\(iterations) reachedKeyDerivationAndDecryption=\(reachedDecryption)")
     }
 
     func testDuplicateRecordIDsRejected() throws {

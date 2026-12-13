@@ -45,6 +45,21 @@ final class CryptoTests: XCTestCase {
         XCTAssertEqual(Bytes.hex(out), kat["outputHex"])
     }
 
+    /// ADR-008 benchmark: prints the median time of the production profile (64 MiB, t=3, p=4).
+    func testArgon2idProductionProfileBenchmark() throws {
+        var times: [Double] = []
+        for i in 0..<7 {
+            let start = DispatchTime.now().uptimeNanoseconds
+            _ = try Argon2id.derive(password: Data("benchmark phrase \(i)".utf8), salt: Data(repeating: UInt8(i), count: 16),
+                                    parameters: KDFProfile.standardV1.argon2)
+            times.append(Double(DispatchTime.now().uptimeNanoseconds - start) / 1_000_000)
+        }
+        times.sort()
+        print(String(format: "SV-BENCH argon2id-profile1 runs=7 min_ms=%.1f median_ms=%.1f max_ms=%.1f",
+                     times.first!, times[3], times.last!))
+        XCTAssertLessThan(times[3], 5_000, "restore would be unreasonably slow")
+    }
+
     func testArgon2RejectsUnsafeParameters() {
         assertThrows(try Argon2id.derive(password: Data("x".utf8), salt: Data(count: 4),
                                          parameters: KDFProfile.standardV1.argon2))
@@ -160,7 +175,9 @@ final class CBORTests: XCTestCase {
         let record = try makeRecord(.recoveryCodes, title: "Fuzz", vault: .random())
         let seed = RecordCodec.encodeBytes(record)
         var rng = SeededRNG(state: 0xC0FFEE)
-        for _ in 0..<20_000 {
+        let iterations = Int(ProcessInfo.processInfo.environment["SV_CBOR_FUZZ_ITERATIONS"] ?? "") ?? 20_000
+        var accepted = 0
+        for _ in 0..<iterations {
             var m = seed
             for _ in 0..<Int.random(in: 1...4, using: &rng) {
                 switch Int.random(in: 0..<3, using: &rng) {
@@ -170,10 +187,12 @@ final class CBORTests: XCTestCase {
                 }
             }
             if let v = try? CBORDecoder.decode(m) {
+                accepted += 1
                 XCTAssertEqual(CBOREncoder.encode(v), m, "accepted a non-canonical encoding")
                 _ = try? RecordCodec.decode(v)
             }
         }
+        print("SV-FUZZ cbor iterations=\(iterations) acceptedAsCanonical=\(accepted)")
     }
 }
 
