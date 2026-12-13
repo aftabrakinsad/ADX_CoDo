@@ -12,9 +12,9 @@
 
 The Data Protection Keychain only works for builds signed by a team with the
 `keychain-access-groups` entitlement. An ad-hoc ("Sign to Run Locally") build will fail with
-`errSecMissingEntitlement (-34018)`, and onboarding will tell you so. Whether a free Personal Team
-can sign this entitlement for macOS is checked by MAC-P01; if it can't, a paid Apple Developer
-membership is needed.
+`errSecMissingEntitlement (-34018)`, and onboarding will tell you so. A free Personal Team works:
+verified 2026-12-12 on macOS 27.2.1 / Xcode 27.2 (Xcode creates the certificate and profile on the
+first build with `-allowProvisioningUpdates`).
 
 ## 1. Run the automated tests
 
