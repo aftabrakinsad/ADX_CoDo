@@ -14,7 +14,7 @@ public struct DrillReport: Equatable, Sendable {
 /// Orchestrates the vault for the app. Not thread-safe: use it from one serial queue.
 /// All slow or prompting work (Touch ID, Argon2id) happens in these synchronous calls,
 /// so the app runs them off the main thread.
-public final class VaultEngine {
+public final class VaultEngine: @unchecked Sendable {   // confined to one serial queue by its owner
     public static let vaultFileName = "vault.svdb"
 
     public let directory: URL

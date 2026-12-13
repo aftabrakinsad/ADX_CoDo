@@ -1,7 +1,7 @@
 import AppKit
 import Foundation
 import SecretVaultApple
-import SecretVaultCore
+@preconcurrency import SecretVaultCore
 import UniformTypeIdentifiers
 
 enum SidebarFilter: Hashable {
