@@ -208,14 +208,14 @@ final class AppModel: ObservableObject {
     func restoreFromTrash(_ id: RecordID) async { await run { try $0.restoreFromTrash(id) } }
 
     func purge(_ id: RecordID) async {
-        await run { e in
+        await run { (e: VaultEngine) -> Void in
             try e.authorize(.destructive, reason: "permanently delete an item")
             try e.purge([id])
         }
     }
 
     func emptyTrash() async {
-        await run { e in
+        await run { (e: VaultEngine) -> Void in
             try e.authorize(.destructive, reason: "empty the Trash")
             try e.emptyTrash()
         }
@@ -233,21 +233,21 @@ final class AppModel: ObservableObject {
     // MARK: Settings and maintenance
 
     func updateSettings(_ s: VaultSettings) async -> Bool {
-        await run { e in
+        await run { (e: VaultEngine) -> Void in
             try e.authorize(.changeSettings, reason: "change Secret Vault settings")
             try e.updateSettings(s)
         } != nil
     }
 
     func rotateKey() async {
-        if await run({ e in
+        if await run({ (e: VaultEngine) -> Void in
             try e.authorize(.destructive, reason: "rotate the vault key")
             try e.rotateKey()
         }) != nil { showToast("Vault key rotated. Existing backups still open with your recovery phrase.") }
     }
 
     func destroyVault() async {
-        await run { e in
+        await run { (e: VaultEngine) -> Void in
             try e.authorize(.destructive, reason: "delete this vault")
             try e.destroyVault()
         }
