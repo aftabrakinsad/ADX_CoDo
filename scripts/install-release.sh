@@ -32,7 +32,9 @@ for bad in com.apple.security.get-task-allow com.apple.security.network.client c
 done
 [[ "$(val com.apple.security.app-sandbox)" == "true" ]] || { echo "  ✗ App Sandbox missing"; fail=1; }
 [[ "$(val keychain-access-groups:0)" == "$TEAM.com.rakinsadaftab.secretvault" ]] || { echo "  ✗ Keychain access group missing"; fail=1; }
-codesign -dvv "$APP" 2>&1 | grep -q "flags=.*runtime" || { echo "  ✗ hardened runtime off"; fail=1; }
+SIGINFO="$(codesign -dvv "$APP" 2>&1)"   # captured first: grep -q + pipefail would misreport a SIGPIPE
+[[ "$SIGINFO" == *"flags="*"(runtime)"* ]] || { echo "  ✗ hardened runtime off"; fail=1; }
+[[ "$SIGINFO" == *"TeamIdentifier=$TEAM"* ]] || { echo "  ✗ not signed by team $TEAM"; fail=1; }
 (( fail == 0 )) || { echo "Not installing: the build failed the security checks above."; exit 1; }
 echo "  ✓ signature valid, hardened runtime, sandbox, no network, no debugger entitlement"
 (( VERIFY_ONLY == 0 )) || { echo "Verified (not installed): $APP"; exit 0; }
