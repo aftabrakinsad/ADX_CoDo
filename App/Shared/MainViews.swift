@@ -170,11 +170,14 @@ struct BackupBanner: View {
     @EnvironmentObject var model: AppModel
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Label {
-                Text("Some changes aren't in an encrypted backup yet. If this \(Platform.deviceNoun) is lost, they're gone.")
-                    .fixedSize(horizontal: false, vertical: true)
-            } icon: {
+            // Not a Label: in a Mac list a Label is kept to one line and the message got cut off.
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Image(systemName: "exclamationmark.arrow.circlepath").foregroundStyle(.orange)
+                Text("Some changes aren't in an encrypted backup yet. If this \(Platform.deviceNoun) is lost, they're gone.")
+                    .lineLimit(nil)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
             .font(.callout)
             Button("Export Backup…") { model.sheet = .export }
