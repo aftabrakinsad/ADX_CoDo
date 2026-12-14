@@ -15,6 +15,13 @@ extension UTType {
 
 enum Platform {
     #if os(macOS)
+    static let didBecomeActive = NSApplication.didBecomeActiveNotification
+    static let willResignActive = NSApplication.willResignActiveNotification
+    #else
+    static let didBecomeActive = UIApplication.didBecomeActiveNotification
+    static let willResignActive = UIApplication.willResignActiveNotification
+    #endif
+    #if os(macOS)
     static let isMac = true
     static let deviceNoun = "Mac"
     #else

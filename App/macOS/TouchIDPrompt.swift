@@ -7,40 +7,39 @@ import SwiftUI
 /// macOS shows the Touch ID request here instead of in a separate dialog — which can open on a
 /// different Space (for example when Secret Vault is full screen) where nobody sees it.
 ///
-/// `LAAuthenticationView` has its own idea of how big it is, so it sits inside a clipping box
-/// that is exactly the size SwiftUI gives it: it can never draw outside its slot.
+/// The view is given exactly its own natural size (never squeezed into a smaller box, which cut
+/// the symbol off, and never stretched), so it always shows whole and takes up only its space.
 struct EmbeddedTouchID: NSViewRepresentable {
     let context: LAContext
+    var controlSize: NSControl.ControlSize = .regular
 
-    final class Box: NSView {
-        override var intrinsicContentSize: NSSize { NSSize(width: NSView.noIntrinsicMetric, height: NSView.noIntrinsicMetric) }
-        override var isFlipped: Bool { true }
+    func makeNSView(context _: Context) -> LAAuthenticationView {
+        let view = LAAuthenticationView(context: context, controlSize: controlSize)
+        view.setContentHuggingPriority(.required, for: .horizontal)
+        view.setContentHuggingPriority(.required, for: .vertical)
+        return view
     }
 
-    func makeNSView(context _: Context) -> Box {
-        let box = Box()
-        box.wantsLayer = true
-        box.layer?.masksToBounds = true
-        let glyph = LAAuthenticationView(context: context, controlSize: .regular)
-        glyph.translatesAutoresizingMaskIntoConstraints = false
-        glyph.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        glyph.setContentCompressionResistancePriority(.defaultLow, for: .vertical)
-        box.addSubview(glyph)
-        NSLayoutConstraint.activate([
-            glyph.leadingAnchor.constraint(equalTo: box.leadingAnchor),
-            glyph.trailingAnchor.constraint(equalTo: box.trailingAnchor),
-            glyph.topAnchor.constraint(equalTo: box.topAnchor),
-            glyph.bottomAnchor.constraint(equalTo: box.bottomAnchor),
-        ])
-        return box
+    func updateNSView(_: LAAuthenticationView, context _: Context) {}
+
+    func sizeThatFits(_: ProposedViewSize, nsView: LAAuthenticationView, context _: Context) -> CGSize? {
+        let natural = nsView.intrinsicContentSize
+        if natural.width > 0, natural.height > 0,
+           natural.width != NSView.noIntrinsicMetric, natural.height != NSView.noIntrinsicMetric {
+            return natural
+        }
+        let fitting = nsView.fittingSize
+        if fitting.width > 0, fitting.height > 0 { return fitting }
+        return Self.fallbackSide(controlSize).map { CGSize(width: $0, height: $0) }
     }
 
-    func updateNSView(_: Box, context _: Context) {}
-
-    func sizeThatFits(_ proposal: ProposedViewSize, nsView _: Box, context _: Context) -> CGSize? {
-        // Square, and only as large as offered.
-        let side = min(proposal.width ?? 44, proposal.height ?? 44)
-        return CGSize(width: side, height: side)
+    private static func fallbackSide(_ size: NSControl.ControlSize) -> CGFloat? {
+        switch size {
+        case .mini: return 24
+        case .small: return 32
+        case .large: return 64
+        default: return 48
+        }
     }
 }
 
@@ -48,12 +47,11 @@ struct EmbeddedTouchID: NSViewRepresentable {
 struct TouchIDPromptPanel: View {
     let prompt: AuthPrompt
     let biometryName: String
-    @ScaledMetric(relativeTo: .title) private var glyphSide: CGFloat = 44
-
     var body: some View {
         VStack(spacing: 12) {
             EmbeddedTouchID(context: prompt.context)
-                .frame(width: min(glyphSide, 64), height: min(glyphSide, 64))
+                .fixedSize()
+                .padding(4)
                 .accessibilityLabel(biometryName)
             VStack(spacing: 4) {
                 Text("\(biometryName) to \(prompt.reason)")

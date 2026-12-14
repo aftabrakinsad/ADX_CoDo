@@ -140,5 +140,12 @@ struct LockedView: View {
                 #endif
             }
         }
+        .task { await model.lockScreenAppeared() }
+        .onReceive(NotificationCenter.default.publisher(for: Platform.didBecomeActive)) { _ in
+            Task { await model.appDidBecomeActive() }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: Platform.willResignActive)) { _ in
+            model.appWillResignActive()
+        }
     }
 }

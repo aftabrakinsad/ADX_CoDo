@@ -225,9 +225,11 @@ final class AppModel: ObservableObject {
             outcome = "unlocked"
         } catch VaultError.authorizationCancelled {
             outcome = "cancelled"
+            autoUnlockPaused = true
             showToast("\(biometryName) was cancelled. Choose Unlock to try again.")
         } catch {
             outcome = "failed: \(error.localizedDescription)"
+            autoUnlockPaused = true
             errorMessage = error.localizedDescription
         }
         authLog.notice("unlock: \(outcome, privacy: .public)")
@@ -243,6 +245,43 @@ final class AppModel: ObservableObject {
     }
 
     func noteActivity() { lastActivity = Date() }
+
+    // MARK: Automatic biometric prompt
+
+    /// The lock screen asks for Touch ID / Face ID by itself when it comes up and when the user
+    /// comes back to the app, so there's nothing to click. After a cancel or a failure it waits
+    /// (the Unlock button still works) until the user leaves and returns, or the vault locks again.
+    private var autoUnlockPaused = false
+    private var leftWhileLocked = false
+
+    func lockScreenAppeared() async {
+        autoUnlockPaused = false
+        await autoUnlock()
+    }
+
+    func appDidBecomeActive() async {
+        guard leftWhileLocked else { return }
+        leftWhileLocked = false
+        autoUnlockPaused = false
+        await autoUnlock()
+    }
+
+    func appWillResignActive() {
+        // A biometric prompt in flight can briefly take focus; that isn't "leaving".
+        if state == .locked, !busy, authPrompt == nil { leftWhileLocked = true }
+    }
+
+    private func autoUnlock() async {
+        guard state == .locked, !busy, authPrompt == nil, !autoUnlockPaused, biometry.available else { return }
+        #if DEBUG
+        if demo != nil { return }
+        #endif
+        #if os(macOS)
+        // Only prompt while the user is looking at us; otherwise do it when they switch back.
+        guard NSApplication.shared.isActive else { leftWhileLocked = true; return }
+        #endif
+        await unlock()
+    }
 
     private func checkIdle() {
         guard state == .unlocked, let timeout = manifest?.settings.idleTimeoutSeconds else { return }
