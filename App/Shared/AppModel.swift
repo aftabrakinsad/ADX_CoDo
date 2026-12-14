@@ -517,8 +517,23 @@ final class AppModel: ObservableObject {
             await self.refresh()
             if let id = self.selection { self.selection = id }
             self.sheet = demo.sheet(model: self)
+            #if os(macOS)
+            if demo.screen.hasPrefix("touchid") { await self.showDemoTouchIDPrompt() }
+            #endif
         }
     }
+
+    #if os(macOS)
+    /// Puts the real in-window Touch ID card on screen (sensor armed, nothing is unlocked by it)
+    /// so its layout can be captured. Evaluates a plain policy, not the vault key.
+    private func showDemoTouchIDPrompt() async {
+        let context = LAContext()
+        context.localizedFallbackTitle = ""
+        authPrompt = AuthPrompt(context: context, reason: "unlock Secret Vault")
+        try? await Task.sleep(nanoseconds: 300_000_000)
+        context.evaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, localizedReason: "unlock Secret Vault") { _, _ in }
+    }
+    #endif
 
     private(set) var demoPlan: ImportPlan?
     #endif

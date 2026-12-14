@@ -70,7 +70,7 @@ enum DemoData {
         default: break
         }
         try e.createVault(phrase: phrase)
-        if config.screen == "locked" { return (nil, nil) }
+        if config.screen == "locked" || config.screen.hasPrefix("touchid") { return (nil, nil) }
         if config.screen == "recovery" {
             keys.behaviour = .invalidated
             try? e.unlock()
