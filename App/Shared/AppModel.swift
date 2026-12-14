@@ -1,4 +1,5 @@
 import Foundation
+import LocalAuthentication
 import SecretVaultApple
 @preconcurrency import SecretVaultCore
 import SwiftUI
@@ -39,6 +40,14 @@ struct PreparedExport {
 
 /// The app's single source of truth. All vault work runs on one serial queue off the
 /// main thread (biometric prompts and Argon2id block); results are published on the main actor.
+struct AuthPrompt: Identifiable, @unchecked Sendable {
+    let id = UUID()
+    let context: LAContext
+    let reason: String
+    /// Cancels the pending check; the keychain request then fails as "cancelled".
+    func cancel() { context.invalidate() }
+}
+
 private let authLog = Logger(subsystem: "com.rakinsadaftab.secretvault", category: "auth")
 
 @MainActor
@@ -54,6 +63,8 @@ final class AppModel: ObservableObject {
     @Published var errorMessage: String?
     @Published var toast: String?
     @Published private(set) var busy = false
+    /// A biometric check waiting for the user's finger, shown in-window (macOS).
+    @Published var authPrompt: AuthPrompt?
     /// True while a file importer/exporter is up. Together with `busy` (biometric prompt in flight)
     /// this stops auto-lock from firing when a system prompt briefly takes focus.
     @Published var panelOpen = false
@@ -120,6 +131,18 @@ final class AppModel: ObservableObject {
         idleTimer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.checkIdle() }
         }
+        #if os(macOS)
+        // Show Touch ID inside our window; a separate system dialog can open on another Space.
+        if let store = keyStore as? BiometricKeyStore {
+            store.presenter = .init(
+                willBegin: { [weak self] context, reason in
+                    MainActor.assumeIsolated { self?.authPrompt = AuthPrompt(context: context, reason: reason) }
+                },
+                didEnd: { [weak self] in
+                    MainActor.assumeIsolated { self?.authPrompt = nil }
+                })
+        }
+        #endif
     }
 
     // MARK: Engine access

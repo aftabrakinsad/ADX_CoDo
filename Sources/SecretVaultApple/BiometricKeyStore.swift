@@ -18,6 +18,30 @@ public final class BiometricKeyStore: VaultKeyStore {
 
     public let service: String
 
+    /// Optional in-window presentation of the biometric check (macOS).
+    ///
+    /// When set, `promptWillBegin` is called on the main thread with the LAContext that is about
+    /// to be evaluated, so the app can bind it to an `LAAuthenticationView` inside its own window.
+    /// The system then shows the Touch ID request in that view instead of a separate dialog,
+    /// which on macOS can open on a different Space (e.g. when the app is full screen) and
+    /// never be seen. `promptDidEnd` is called on the main thread afterwards. Authentication is
+    /// still enforced by the Keychain item's access control; this only changes where it's shown.
+    public struct PromptPresenter: Sendable {
+        public let willBegin: @Sendable (LAContext, String) -> Void
+        public let didEnd: @Sendable () -> Void
+        public init(willBegin: @escaping @Sendable (LAContext, String) -> Void,
+                    didEnd: @escaping @Sendable () -> Void) {
+            self.willBegin = willBegin; self.didEnd = didEnd
+        }
+    }
+
+    private let presenterLock = NSLock()
+    private var _presenter: PromptPresenter?
+    public var presenter: PromptPresenter? {
+        get { presenterLock.lock(); defer { presenterLock.unlock() }; return _presenter }
+        set { presenterLock.lock(); _presenter = newValue; presenterLock.unlock() }
+    }
+
     public init(service: String = BiometricKeyStore.vaultService) {
         self.service = service
     }
@@ -85,6 +109,18 @@ public final class BiometricKeyStore: VaultKeyStore {
         context.localizedReason = reason
         context.localizedFallbackTitle = ""                       // no "Use Password…" button
         context.touchIDAuthenticationAllowableReuseDuration = 0   // never reuse an earlier unlock
+        defer { context.invalidate() }
+
+        if let presenter, !Thread.isMainThread {
+            // Don't ask for a fingerprint for a key that isn't there.
+            if case .missing = presence(account: account) { throw VaultError.keyNotFound }
+            DispatchQueue.main.sync { presenter.willBegin(context, reason) }
+            defer { DispatchQueue.main.async { presenter.didEnd() } }
+            Thread.sleep(forTimeInterval: 0.25)   // let the in-window view attach to the context
+            Self.log.notice("keychain: evaluating access control in-window")
+            try Self.evaluate(context, reason: reason)
+        }
+
         var query = baseQuery(account: account)
         query[kSecReturnData as String] = true
         query[kSecMatchLimit as String] = kSecMatchLimitOne
@@ -93,7 +129,6 @@ public final class BiometricKeyStore: VaultKeyStore {
         Self.log.notice("keychain: requesting vault key (biometric prompt expected)")
         let status = SecItemCopyMatching(query as CFDictionary, &result)
         Self.log.notice("keychain: request finished, OSStatus \(status, privacy: .public)")
-        defer { context.invalidate() }
         guard status == errSecSuccess else {
             if status == errSecAuthFailed, Self.isLockedOut() { throw VaultError.biometryLockout }
             throw Self.map(status)
@@ -191,6 +226,36 @@ public final class BiometricKeyStore: VaultKeyStore {
         case errSecMissingEntitlement:
             return .biometryUnavailable("this build is not signed with a Keychain entitlement (errSecMissingEntitlement). See docs/guides/building.md")
         default: return .keychain(status: status)
+        }
+    }
+
+    /// Evaluates the same access control the key item carries (`.biometryCurrentSet`) on `context`.
+    /// The Keychain still checks that the evaluated context satisfies the item's ACL.
+    static func evaluate(_ context: LAContext, reason: String) throws {
+        let ac = try accessControl()
+        final class Outcome: @unchecked Sendable { var error: Error? }
+        let outcome = Outcome()
+        let done = DispatchSemaphore(value: 0)
+        context.evaluateAccessControl(ac, operation: .useItem, localizedReason: reason) { ok, error in
+            if !ok { outcome.error = error ?? LAError(.authenticationFailed) }
+            done.signal()   // the semaphore orders the write before the read below
+        }
+        done.wait()
+        guard let failure = outcome.error else { return }
+        let code = (failure as? LAError)?.code
+        log.notice("keychain: in-window evaluation failed, LAError \(code?.rawValue ?? 0, privacy: .public)")
+        switch code {
+        case .userCancel?, .appCancel?, .systemCancel?, .userFallback?: throw VaultError.authorizationCancelled
+        case .biometryLockout?: throw VaultError.biometryLockout
+        case .biometryNotAvailable?, .biometryNotEnrolled?:
+            throw VaultError.biometryUnavailable(failure.localizedDescription)
+        default:
+            #if os(macOS)
+            if code == .biometryDisconnected || code == .biometryNotPaired {
+                throw VaultError.biometryUnavailable(failure.localizedDescription)
+            }
+            #endif
+            throw VaultError.authorizationFailed
         }
     }
 

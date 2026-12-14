@@ -27,6 +27,7 @@ struct RootView: View {
             if scenePhase != .active && model.state == .unlocked { PrivacyCover() }
             #endif
         }
+        .authPromptHost(inSheet: false)
         .overlay(alignment: .bottom) {
             if let toast = model.toast {
                 Text(toast)

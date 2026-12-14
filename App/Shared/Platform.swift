@@ -178,3 +178,28 @@ struct ExactValueText: View {
         .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
     }
 }
+
+/// Hosts the in-window Touch ID card (macOS). The root window shows it unless a sheet is up;
+/// a sheet shows it itself, so the card is never hidden behind the sheet.
+struct AuthPromptHost: ViewModifier {
+    @EnvironmentObject var model: AppModel
+    let inSheet: Bool
+
+    func body(content: Content) -> some View {
+        #if os(macOS)
+        content
+            .overlay {
+                if let prompt = model.authPrompt, model.sheetOpen == inSheet {
+                    AuthPromptCard(prompt: prompt, biometryName: model.biometryName)
+                }
+            }
+            .animation(.easeInOut(duration: 0.15), value: model.authPrompt?.id)
+        #else
+        content
+        #endif
+    }
+}
+
+extension View {
+    func authPromptHost(inSheet: Bool) -> some View { modifier(AuthPromptHost(inSheet: inSheet)) }
+}

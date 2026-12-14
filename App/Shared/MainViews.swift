@@ -27,6 +27,7 @@ struct MainView: View {
                     }
                 }
                 .modifier(SheetTracking())
+                .authPromptHost(inSheet: true)
                 .environmentObject(model)
             }
             .onChange(of: model.selection) { _, sel in
