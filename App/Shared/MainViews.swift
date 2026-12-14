@@ -37,18 +37,45 @@ struct MainView: View {
 
     @ViewBuilder private var split: some View {
         #if os(macOS)
-        NavigationSplitView(columnVisibility: $columns) {
-            Sidebar()
-                .navigationSplitViewColumnWidth(min: 200, ideal: 230, max: 300)
-        } content: {
-            ItemList()
-                .navigationTitle(model.filterTitle)
-                .navigationSplitViewColumnWidth(min: 240, ideal: 300, max: 420)
-                .searchable(text: $model.searchText, prompt: "Search titles, tags, users")
-        } detail: {
-            detail
+        // The Mac window can be anything from 380 pt wide to a full display, so the layout follows
+        // the width instead of squeezing three columns into a small window:
+        //   < 620 pt   one column — the list; choosing an item pushes its details (with Back)
+        //   < 900 pt   two columns — list and details; filters and actions in the Vault menu
+        //   ≥ 900 pt   three columns — sidebar, list, details
+        GeometryReader { geo in
+            Group {
+                if geo.size.width < 620 {
+                    NavigationStack {
+                        listColumn
+                            .toolbar { ToolbarItem(placement: .navigation) { VaultMenu() } }
+                            .navigationDestination(item: $model.selection) { id in
+                                recordDetail(id)
+                            }
+                    }
+                } else if geo.size.width < 900 {
+                    NavigationSplitView {
+                        listColumn
+                            .navigationSplitViewColumnWidth(min: 240, ideal: 280, max: 340)
+                            .toolbar { ToolbarItem(placement: .navigation) { VaultMenu() } }
+                    } detail: {
+                        detail
+                    }
+                    .navigationSplitViewStyle(.balanced)
+                } else {
+                    NavigationSplitView(columnVisibility: $columns) {
+                        Sidebar()
+                            .navigationSplitViewColumnWidth(min: 190, ideal: 220, max: 280)
+                    } content: {
+                        listColumn
+                            .navigationSplitViewColumnWidth(min: 250, ideal: 300, max: 380)
+                    } detail: {
+                        detail
+                    }
+                    .navigationSplitViewStyle(.balanced)
+                }
+            }
+            .frame(width: geo.size.width, height: geo.size.height)
         }
-        .navigationSplitViewStyle(.balanced)
         #else
         NavigationSplitView(columnVisibility: $columns, preferredCompactColumn: $compactColumn) {
             ItemList()
@@ -64,6 +91,22 @@ struct MainView: View {
         #endif
     }
 
+    #if os(macOS)
+    private var listColumn: some View {
+        ItemList()
+            .navigationTitle(model.filterTitle)
+            .searchable(text: $model.searchText, prompt: "Search titles, tags, users")
+    }
+    #endif
+
+    @ViewBuilder private func recordDetail(_ id: RecordID) -> some View {
+        if let record = model.records.first(where: { $0.id == id }) {
+            RecordDetail(record: record)
+        } else {
+            ContentUnavailableView("Item not found", systemImage: "questionmark.square.dashed")
+        }
+    }
+
     private var detail: some View {
         NavigationStack {
             if let id = model.selection, let record = model.records.first(where: { $0.id == id }) {
@@ -76,8 +119,8 @@ struct MainView: View {
     }
 }
 
-#if os(iOS)
-/// iPhone/iPad equivalent of the Mac sidebar: filters, backup actions, settings and lock.
+/// The sidebar's contents as a menu: used on iPhone/iPad, and on the Mac when the window is too
+/// narrow for a sidebar column. Filters, backup actions, settings and lock.
 struct VaultMenu: View {
     @EnvironmentObject var model: AppModel
 
@@ -108,7 +151,6 @@ struct VaultMenu: View {
         }
     }
 }
-#endif
 
 struct NewItemMenu: View {
     @EnvironmentObject var model: AppModel
