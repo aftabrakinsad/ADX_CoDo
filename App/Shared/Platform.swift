@@ -189,7 +189,8 @@ struct AuthPromptHost: ViewModifier {
         #if os(macOS)
         content
             .overlay {
-                if let prompt = model.authPrompt, model.sheetOpen == inSheet {
+                // The lock screen shows the prompt inline instead (see LockedView).
+                if let prompt = model.authPrompt, model.sheetOpen == inSheet, inSheet || model.isUnlocked {
                     AuthPromptCard(prompt: prompt, biometryName: model.biometryName)
                 }
             }

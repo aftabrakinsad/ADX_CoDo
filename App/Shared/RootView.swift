@@ -75,6 +75,34 @@ struct PrivacyCover: View {
 struct LockedView: View {
     @EnvironmentObject var model: AppModel
 
+    private var unlockButton: some View {
+        Button {
+            Task { await model.unlock() }
+        } label: {
+            Label {
+                Text("Unlock with \(model.biometryName)")
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            } icon: {
+                Image(systemName: model.biometry.kind == "Face ID" ? "faceid" : "touchid")
+            }
+            .frame(maxWidth: 320)
+        }
+        .controlSize(.large)
+        .buttonStyle(.borderedProminent)
+        .keyboardShortcut(.defaultAction)
+        .disabled(model.busy)
+    }
+
+    private var waitingRow: some View {
+        HStack(spacing: 8) {
+            ProgressView().controlSize(.small)
+            Text("Waiting for \(model.biometryName)…")
+        }
+        .font(.callout)
+        .foregroundStyle(.secondary)
+    }
+
     var body: some View {
         CenteredScroll(maxWidth: 480) {
             VStack(spacing: 18) {
@@ -88,32 +116,21 @@ struct LockedView: View {
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
-                Button {
-                    Task { await model.unlock() }
-                } label: {
-                    Label {
-                        Text("Unlock with \(model.biometryName)")
-                            .multilineTextAlignment(.center)
-                            .fixedSize(horizontal: false, vertical: true)
-                    } icon: {
-                        Image(systemName: model.biometry.kind == "Face ID" ? "faceid" : "touchid")
-                    }
-                    .frame(maxWidth: 320)
+                #if os(macOS)
+                if let prompt = model.authPrompt, !model.sheetOpen {
+                    // Touch ID is waiting: show it right here, in place of the button.
+                    TouchIDPromptPanel(prompt: prompt, biometryName: model.biometryName)
+                        .padding(.top, 4)
+                } else {
+                    unlockButton
+                    if model.busy { waitingRow }
                 }
-                .controlSize(.large)
-                .buttonStyle(.borderedProminent)
-                .keyboardShortcut(.defaultAction)
-                .disabled(model.busy)
-                if model.busy {
-                    HStack(spacing: 8) {
-                        ProgressView().controlSize(.small)
-                        Text("Waiting for \(model.biometryName)…")
-                    }
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                }
+                #else
+                unlockButton
+                if model.busy { waitingRow }
+                #endif
                 #if DEBUG
-                if model.demo != nil {
+                if model.demo != nil, model.authPrompt == nil {
                     Text("Demo copy with test data. \(model.biometryName) is simulated here, so no prompt appears.")
                         .font(.caption)
                         .foregroundStyle(.orange)

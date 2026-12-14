@@ -71,6 +71,7 @@ final class AppModel: ObservableObject {
     /// While a sheet is up, errors are shown inside it (InlineError) instead of as an alert.
     @Published var sheetOpen = false
     var isInteractingWithSystemUI: Bool { busy || panelOpen }
+    var isUnlocked: Bool { if case .unlocked = state { return true } else { return false } }
 
     let engine: VaultEngine
     let vaultDirectory: URL
