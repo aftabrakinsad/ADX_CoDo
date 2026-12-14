@@ -103,6 +103,23 @@ struct LockedView: View {
                 .buttonStyle(.borderedProminent)
                 .keyboardShortcut(.defaultAction)
                 .disabled(model.busy)
+                if model.busy {
+                    HStack(spacing: 8) {
+                        ProgressView().controlSize(.small)
+                        Text("Waiting for \(model.biometryName)…")
+                    }
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                }
+                #if DEBUG
+                if model.demo != nil {
+                    Text("Demo copy with test data. \(model.biometryName) is simulated here, so no prompt appears.")
+                        .font(.caption)
+                        .foregroundStyle(.orange)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                #endif
             }
         }
     }

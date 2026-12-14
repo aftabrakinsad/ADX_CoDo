@@ -1,5 +1,6 @@
 import Foundation
 import LocalAuthentication
+import os
 import Security
 import SecretVaultCore
 
@@ -11,6 +12,8 @@ import SecretVaultCore
 /// the item permanently unreadable (by design); recovery then goes through an encrypted backup.
 /// See docs/adr/ADR-002 and ADR-015.
 public final class BiometricKeyStore: VaultKeyStore {
+    /// Logs only step names and OSStatus codes — never key material or item contents.
+    static let log = Logger(subsystem: "com.rakinsadaftab.secretvault", category: "auth")
     public static let vaultService = "com.rakinsadaftab.secretvault.vault-root-key"
 
     public let service: String
@@ -69,6 +72,7 @@ public final class BiometricKeyStore: VaultKeyStore {
         query[kSecAttrAccessControl as String] = try Self.accessControl()
         query[kSecAttrLabel as String] = "Secret Vault key"
         let status = SecItemAdd(query as CFDictionary, nil)
+        Self.log.notice("keychain: stored new vault key, OSStatus \(status, privacy: .public)")
         switch status {
         case errSecSuccess: return
         case errSecDuplicateItem: throw VaultError.keyAlreadyExists   // never overwrite (MAC-P02)
@@ -86,7 +90,9 @@ public final class BiometricKeyStore: VaultKeyStore {
         query[kSecMatchLimit as String] = kSecMatchLimitOne
         query[kSecUseAuthenticationContext as String] = context
         var result: CFTypeRef?
+        Self.log.notice("keychain: requesting vault key (biometric prompt expected)")
         let status = SecItemCopyMatching(query as CFDictionary, &result)
+        Self.log.notice("keychain: request finished, OSStatus \(status, privacy: .public)")
         defer { context.invalidate() }
         guard status == errSecSuccess else {
             if status == errSecAuthFailed, Self.isLockedOut() { throw VaultError.biometryLockout }

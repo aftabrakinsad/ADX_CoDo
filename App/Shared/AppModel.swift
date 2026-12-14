@@ -2,6 +2,10 @@ import Foundation
 import SecretVaultApple
 @preconcurrency import SecretVaultCore
 import SwiftUI
+import os
+#if os(macOS)
+import AppKit
+#endif
 
 enum SidebarFilter: Hashable {
     case all
@@ -35,6 +39,8 @@ struct PreparedExport {
 
 /// The app's single source of truth. All vault work runs on one serial queue off the
 /// main thread (biometric prompts and Argon2id block); results are published on the main actor.
+private let authLog = Logger(subsystem: "com.rakinsadaftab.secretvault", category: "auth")
+
 @MainActor
 final class AppModel: ObservableObject {
     @Published private(set) var state: AuthState = .noVault
@@ -182,7 +188,26 @@ final class AppModel: ObservableObject {
     }
 
     func unlock() async {
-        await run { try $0.unlock(reason: "unlock Secret Vault") }
+        busy = true
+        defer { busy = false }
+        authLog.notice("unlock: requested (state \(String(describing: self.state), privacy: .public))")
+        #if os(macOS)
+        // The Touch ID sheet is shown for the frontmost app; make sure that's us.
+        NSApplication.shared.activate()
+        #endif
+        let outcome: String
+        do {
+            try await perform { try $0.unlock(reason: "unlock Secret Vault") }
+            outcome = "unlocked"
+        } catch VaultError.authorizationCancelled {
+            outcome = "cancelled"
+            showToast("\(biometryName) was cancelled. Choose Unlock to try again.")
+        } catch {
+            outcome = "failed: \(error.localizedDescription)"
+            errorMessage = error.localizedDescription
+        }
+        authLog.notice("unlock: \(outcome, privacy: .public)")
+        await refresh()
         lastActivity = Date()
     }
 

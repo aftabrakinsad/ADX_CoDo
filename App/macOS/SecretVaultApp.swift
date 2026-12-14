@@ -104,6 +104,7 @@ struct WindowHardening: NSViewRepresentable {
         #if DEBUG
         if let demo = model.demo {
             window.sharingType = .readOnly
+            window.title = "Secret Vault — DEMO (test data, Touch ID simulated)"
             if let size = demo.windowSize, window.contentLayoutRect.size != size {
                 window.setContentSize(size)
             }
