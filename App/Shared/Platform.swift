@@ -67,8 +67,8 @@ extension View {
     @ViewBuilder
     func sheetSize(width: CGFloat, height: CGFloat) -> some View {
         #if os(macOS)
-        self.frame(minWidth: min(width, 460), idealWidth: width, maxWidth: .infinity,
-                   minHeight: min(height, 380), idealHeight: height, maxHeight: .infinity)
+        self.frame(minWidth: min(width, 360), idealWidth: width, maxWidth: .infinity,
+                   minHeight: min(height, 360), idealHeight: height, maxHeight: .infinity)
         #else
         self
         #endif
