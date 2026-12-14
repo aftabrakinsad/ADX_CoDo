@@ -31,6 +31,7 @@ struct ExportSheet: View {
                 Section {
                     Text("After saving, the file is read back and decrypted to verify it before the backup reminder clears. Keep at least one copy somewhere other than this \(Platform.deviceNoun).")
                         .font(.caption).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                     if model.errorMessage != nil { InlineError() }
                     if model.busy { ProgressView("Encrypting…") }
                 }
@@ -140,6 +141,7 @@ struct ImportSheet: View {
         Section {
             Text("Backup from \(Format.date(plan.snapshot.exportedAt)) · \(plan.snapshot.records.count) items")
                 .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 120), alignment: .leading)], alignment: .leading, spacing: 12) {
                 stat("New", plan.newItems.count, .green)
                 stat("Identical", plan.identicalItems.count, .secondary)
@@ -239,6 +241,7 @@ struct DrillSheet: View {
                 Section {
                     Text("For a full drill, also restore the backup on another device (docs/guides/recovery-runbook.md).")
                         .font(.caption).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                     if model.errorMessage != nil { InlineError() }
                     if model.busy { ProgressView("Decrypting…") }
                 }

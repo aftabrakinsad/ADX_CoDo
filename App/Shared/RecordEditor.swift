@@ -111,6 +111,7 @@ struct RecordEditor: View {
                 Section {
                     Text("Values are saved exactly as entered — nothing is trimmed or reformatted.")
                         .font(.caption).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                     if model.errorMessage != nil { InlineError() }
                 }
             }
@@ -173,6 +174,7 @@ struct RecordEditor: View {
             if let p = totpParams, let code = try? TOTP.code(p, unixTime: Int64(Date().timeIntervalSince1970)) {
                 Text("Current code: \(code). Compare it with the site before relying on it.")
                     .font(.caption).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
     }

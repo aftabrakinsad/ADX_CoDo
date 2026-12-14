@@ -71,14 +71,10 @@ struct AdaptiveStack<Content: View>: View {
 
 extension View {
     /// Sheet sizing: macOS sheets need an explicit, resizable size; iOS sheets size themselves.
-    @ViewBuilder
+    /// On the Mac the sheet is never larger than the window it's attached to (a sheet wider than
+    /// its window hangs off both sides), so long lines wrap instead of widening the sheet.
     func sheetSize(width: CGFloat, height: CGFloat) -> some View {
-        #if os(macOS)
-        self.frame(minWidth: min(width, 360), idealWidth: width, maxWidth: .infinity,
-                   minHeight: min(height, 360), idealHeight: height, maxHeight: .infinity)
-        #else
-        self
-        #endif
+        modifier(SheetSizing(width: width, height: height))
     }
 
     /// Content column that never grows wider than is comfortable to read, centred on wide screens.
@@ -210,4 +206,33 @@ struct AuthPromptHost: ViewModifier {
 
 extension View {
     func authPromptHost(inSheet: Bool) -> some View { modifier(AuthPromptHost(inSheet: inSheet)) }
+}
+
+private struct HostWindowSizeKey: EnvironmentKey {
+    static let defaultValue: CGSize? = nil
+}
+
+extension EnvironmentValues {
+    /// Content size of the window a sheet belongs to (set by RootView).
+    var hostWindowSize: CGSize? {
+        get { self[HostWindowSizeKey.self] }
+        set { self[HostWindowSizeKey.self] = newValue }
+    }
+}
+
+struct SheetSizing: ViewModifier {
+    let width: CGFloat
+    let height: CGFloat
+    @Environment(\.hostWindowSize) private var host
+
+    func body(content: Content) -> some View {
+        #if os(macOS)
+        let maxW = max(300, (host?.width ?? 10_000) - 16)
+        let maxH = max(280, (host?.height ?? 10_000) - 24)
+        content.frame(minWidth: min(width, 320, maxW), idealWidth: min(width, maxW), maxWidth: maxW,
+                      minHeight: min(height, 300, maxH), idealHeight: min(height, maxH), maxHeight: maxH)
+        #else
+        content
+        #endif
+    }
 }

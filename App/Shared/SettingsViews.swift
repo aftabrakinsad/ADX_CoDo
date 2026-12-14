@@ -17,11 +17,13 @@ struct SettingsSheet: View {
                             in: VaultSettings.idleTimeoutRange, step: 15)
                     Text("The vault also locks immediately when you leave the app, and when the device sleeps or locks.")
                         .font(.caption).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                     AdaptiveStepper(s.revealGraceSeconds == 0 ? "\(model.biometryName) for every reveal or copy"
                                                       : "Reuse \(model.biometryName) for \(s.revealGraceSeconds)s",
                             value: $s.revealGraceSeconds, in: VaultSettings.revealGraceRange, step: 15)
                     Text("Export, permanent deletion, settings and key rotation always ask for \(model.biometryName).")
                         .font(.caption).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 } header: { Text("Locking") }
 
                 Section {
@@ -37,6 +39,7 @@ struct SettingsSheet: View {
                     #else
                     Text("Copies are kept on this device only and expire automatically.")
                         .font(.caption).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                     #endif
                     AdaptiveStepper("Clear after \(s.clipboardClearSeconds) seconds", value: $s.clipboardClearSeconds,
                             in: VaultSettings.clipboardClearRange, step: 5)
@@ -46,6 +49,7 @@ struct SettingsSheet: View {
                     Button("Rotate vault key…") { Task { await model.rotateKey() } }
                     Text("Re-encrypts everything under a new random key and replaces the Keychain item. Your recovery phrase and existing backups keep working.")
                         .font(.caption).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                     if let d = model.manifest?.lastVerifiedDrillAt {
                         LabeledContent("Last recovery drill", value: Format.date(d))
                     } else {
@@ -62,6 +66,7 @@ struct SettingsSheet: View {
                     if confirmDelete {
                         Text("This deletes the vault file and its key on this \(Platform.deviceNoun). Backup files you exported are not affected. Type DELETE to confirm.")
                             .font(.caption)
+                            .fixedSize(horizontal: false, vertical: true)
                         TextField("DELETE", text: $deleteText).secretTextInput()
                         Button("Delete Vault", role: .destructive) {
                             Task {
@@ -164,6 +169,7 @@ struct DiagnosticsSheet: View {
         Section {
             Text("These tests use a separate synthetic key, never your vault key. Run them in order. Results are saved to poc-evidence.json in the vault folder (no key material).")
                 .font(.caption).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
             pocRow("MAC-P01", "Run preflight") { $0.p01Preflight() }
             pocRow("MAC-P02", "Create test key") { $0.p02Create() }
             pocRow("MAC-P03", "Read with Touch ID") { $0.p03AuthorisedRead() }

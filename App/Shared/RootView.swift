@@ -5,6 +5,8 @@ import SwiftUI
 struct RootView: View {
     @EnvironmentObject var model: AppModel
     @Environment(\.scenePhase) private var scenePhase
+    /// The window's content size, handed to sheets so they never come out larger than the window.
+    @State private var windowSize: CGSize?
 
     var body: some View {
         Group {
@@ -28,6 +30,12 @@ struct RootView: View {
             #endif
         }
         .authPromptHost(inSheet: false)
+        .background(GeometryReader { g in
+            Color.clear
+                .onAppear { windowSize = g.size }
+                .onChange(of: g.size) { _, size in windowSize = size }
+        })
+        .environment(\.hostWindowSize, windowSize)
         .overlay(alignment: .bottom) {
             if let toast = model.toast {
                 Text(toast)
