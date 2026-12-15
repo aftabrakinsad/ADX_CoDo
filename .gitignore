@@ -53,3 +53,6 @@ Thumbs.db
 xcuserdata/
 DerivedData/
 *.xcresult
+
+# This Mac only: build helper, logs, screenshots (see local-dev/README.md on the Mac)
+/local-dev/
