@@ -29,6 +29,10 @@ public final class VaultEngine: @unchecked Sendable {   // confined to one seria
     public private(set) var machine: AuthStateMachine
     private var vault: LocalVault?
     private var lastAuthAt: Int64?
+    /// One edit, granted by a fresh biometric check for one item; used up by the next save.
+    private var editGrant: (id: RecordID, at: Int64)?
+    /// How long an edit grant lasts while the editor is open.
+    public static let editGrantLifetimeMs: Int64 = 15 * 60 * 1_000
 
     public var state: AuthState { machine.state }
     public var vaultURL: URL { directory.appendingPathComponent(Self.vaultFileName) }
@@ -101,6 +105,7 @@ public final class VaultEngine: @unchecked Sendable {   // confined to one seria
     }
 
     public func lock(_ event: AuthEvent = .userLocked) {
+        editGrant = nil
         vault = nil
         lastAuthAt = nil
         machine.handle(event)
@@ -167,8 +172,43 @@ public final class VaultEngine: @unchecked Sendable {   // confined to one seria
                            createdAt: t, updatedAt: t, revision: 1, originVault: v.vaultID)
     }
 
+    /// Asks for Touch ID / Face ID to change one existing item. The grant covers the next
+    /// `save` of that item (within `editGrantLifetimeMs`), so the editor asks once, up front —
+    /// which also puts its show-value buttons behind the same check.
+    public func authorizeEdit(_ id: RecordID, reason: String) throws {
+        guard try unlocked().records[id] != nil else { throw VaultError.recordNotFound }
+        try authorize(.edit, reason: reason)
+        editGrant = (id, now())
+    }
+
+    /// Drops an unused edit grant (the editor was closed without saving).
+    public func endEdit() { editGrant = nil }
+
+    /// True when saving this item now would be refused for lack of a current edit grant.
+    /// New items (not yet in the vault) never need one.
+    public func needsEditAuthorization(_ id: RecordID) -> Bool {
+        guard let v = vault, v.records[id] != nil else { return false }
+        guard let g = editGrant, g.id == id else { return true }
+        let age = now() - g.at
+        return age < 0 || age > Self.editGrantLifetimeMs
+    }
+
     /// Saves a new or edited record. The stored revision is bumped for edits.
+    /// Changing an existing item needs `authorizeEdit` for that item first; a new item does not.
     public func save(_ record: VaultRecord) throws {
+        let v = try unlocked()
+        if v.records[record.id] != nil {
+            let t = now()
+            guard let g = editGrant, g.id == record.id,
+                  t - g.at >= 0, t - g.at <= Self.editGrantLifetimeMs else {
+                throw VaultError.authorizationRequired
+            }
+            editGrant = nil
+        }
+        try commitRecord(record)
+    }
+
+    private func commitRecord(_ record: VaultRecord) throws {
         let v = try unlocked()
         var r = record
         if let existing = v.records[r.id] {
@@ -184,18 +224,20 @@ public final class VaultEngine: @unchecked Sendable {   // confined to one seria
         written()
     }
 
-    public func moveToTrash(_ id: RecordID) throws {
+    /// Moving an item to the Trash always asks for Touch ID / Face ID first.
+    public func moveToTrash(_ id: RecordID, reason: String = "move an item to the Trash") throws {
         var r = try record(id)
         guard !r.isTrashed else { return }
+        try authorize(.delete, reason: reason)
         r.deletedAt = now()
-        try save(r)
+        try commitRecord(r)
     }
 
     public func restoreFromTrash(_ id: RecordID) throws {
         var r = try record(id)
         guard r.isTrashed else { return }
         r.deletedAt = nil
-        try save(r)
+        try commitRecord(r)
     }
 
     /// Permanently removes trashed items. Call `authorize(.destructive, …)` first.
@@ -365,6 +407,7 @@ public final class VaultEngine: @unchecked Sendable {   // confined to one seria
         try FileManager.default.removeItem(at: vaultURL)
         vault = nil
         lastAuthAt = nil
+        editGrant = nil
         machine.handle(.vaultDestroyed)
     }
 

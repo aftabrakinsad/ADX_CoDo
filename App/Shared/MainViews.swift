@@ -375,7 +375,7 @@ struct RecordDetail: View {
                     }
                 }
             } else {
-                ToolbarItem { Button("Edit") { model.sheet = .edit(record, isNew: false) } }
+                ToolbarItem { Button("Edit") { Task { await model.beginEdit(record) } } }
                 ToolbarItem {
                     Button(role: .destructive) { Task { await model.moveToTrash(record.id) } } label: {
                         Label("Move to Trash", systemImage: "trash")

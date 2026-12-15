@@ -41,6 +41,7 @@ public enum VaultError: Error, Equatable, Sendable {
 
     // Policy
     case policyDenied(String)
+    case authorizationRequired           // an edit or delete was attempted without a fresh check
     case importConflictUnresolved
 }
 
@@ -55,6 +56,7 @@ extension VaultError: LocalizedError {
         case .unsafeParameters(let m): return "Unsafe or unknown parameters: \(m)."
         case .resourceLimitExceeded(let m): return "Size limit exceeded: \(m)."
         case .validationFailed(let f, let r): return "\(f): \(r)"
+        case .authorizationRequired: return "Confirm with Touch ID or Face ID to change or delete items."
         case .recordNotFound: return "The item no longer exists."
         case .duplicateRecordID: return "Duplicate item identifier."
         case .vaultNotFound: return "No vault exists yet."

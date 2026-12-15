@@ -121,7 +121,7 @@ struct RecordEditor: View {
             .navigationBarTitleDisplayMode(.inline)
             #endif
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { model.errorMessage = nil; dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { model.errorMessage = nil; Task { await model.endEdit() }; dismiss() } }
                 ToolbarItem(placement: .confirmationAction) { Button("Save") { save() }.disabled(model.busy) }
             }
         }

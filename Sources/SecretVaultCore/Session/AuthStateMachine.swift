@@ -83,16 +83,18 @@ public enum SensitiveOperation: Equatable, Sendable {
     case export
     case destructive     // purge, empty trash, delete vault, rotate key
     case changeSettings
+    case edit            // change an existing item (including ticking off a recovery code)
+    case delete          // move an item to the Trash
 
     /// Reveal and copy may reuse a recent authentication inside the grace window;
-    /// everything else always needs a fresh Touch ID check.
+    /// everything else — including every edit and every delete — always needs a fresh check.
     public func requiresFreshAuthorization(lastAuthAt: Int64?, now: Int64, graceSeconds: Int) -> Bool {
         switch self {
         case .reveal, .copy:
             guard let last = lastAuthAt, graceSeconds > 0 else { return true }
             let age = now - last
             return age < 0 || age > Int64(graceSeconds) * 1_000
-        case .export, .destructive, .changeSettings:
+        case .export, .destructive, .changeSettings, .edit, .delete:
             return true
         }
     }

@@ -360,14 +360,39 @@ final class AppModel: ObservableObject {
     }
 
     func save(_ record: VaultRecord) async -> Bool {
-        guard await run({ try $0.save(record) }) != nil else { return false }
+        let title = Self.short(record.title)
+        let saved = await run { (e: VaultEngine) -> Void in
+            // If the editor stayed open past the edit permission, ask again rather than lose the changes.
+            if e.needsEditAuthorization(record.id) {
+                try e.authorizeEdit(record.id, reason: "save changes to “\(title)”")
+            }
+            try e.save(record)
+        }
+        guard saved != nil else { return false }
         selection = record.id
         return true
     }
 
+    /// Opens the editor for an existing item after a fresh Touch ID / Face ID check.
+    func beginEdit(_ record: VaultRecord) async {
+        let granted = await run({ try $0.authorizeEdit(record.id, reason: "edit “\(Self.short(record.title))”") })
+        if granted != nil { sheet = .edit(record, isNew: false) }
+    }
+
+    /// The editor closed without saving: drop the unused edit permission.
+    func endEdit() async { await run { $0.endEdit() } }
+
     func moveToTrash(_ id: RecordID) async {
-        await run { try $0.moveToTrash(id) }
+        let title = records.first(where: { $0.id == id }).map { Self.short($0.title) } ?? "this item"
+        guard await run({ try $0.moveToTrash(id, reason: "move “\(title)” to the Trash") }) != nil else { return }
         showToast("Moved to Trash. Items are deleted permanently after 30 days.")
+    }
+
+    /// Item titles in Touch ID prompts are kept short.
+    static func short(_ title: String) -> String {
+        let t = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !t.isEmpty else { return "this item" }
+        return t.count > 40 ? String(t.prefix(39)) + "…" : t
     }
 
     func restoreFromTrash(_ id: RecordID) async { await run { try $0.restoreFromTrash(id) } }
@@ -392,7 +417,11 @@ final class AppModel: ObservableObject {
               let i = codes.firstIndex(where: { $0.id == codeID }) else { return }
         codes[i].used.toggle()
         r.payload = .recoveryCodes(codes: codes)
-        await run { try $0.save(r) }
+        let verb = codes[i].used ? "mark a recovery code as used" : "mark a recovery code as unused"
+        await run { (e: VaultEngine) -> Void in
+            try e.authorizeEdit(r.id, reason: verb)
+            try e.save(r)
+        }
     }
 
     // MARK: Settings and maintenance

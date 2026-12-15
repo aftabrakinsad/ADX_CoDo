@@ -138,6 +138,7 @@ final class VaultEngineTests: XCTestCase {
 
         var edited = shared
         edited.payload = .password(username: "u", password: "changed-here", website: "")
+        try engine.authorizeEdit(edited.id, reason: "test")
         try engine.save(edited)
         _ = try add("Only here")
 
@@ -170,6 +171,70 @@ final class VaultEngineTests: XCTestCase {
         assertThrows(try engine.record(a.id)) { $0 == .recordNotFound }
     }
 
+    func testEveryEditNeedsAFreshBiometricCheck() throws {
+        try createAndUnlock()
+        let a = try add("A")
+        let b = try add("B")
+        var ea = a; ea.title = "A2"
+        var eb = b; eb.title = "B2"
+
+        // No check → refused, nothing written.
+        XCTAssertTrue(engine.needsEditAuthorization(a.id))
+        XCTAssertFalse(engine.needsEditAuthorization(try engine.makeNewRecord(kind: .password).id), "new items need no check")
+        assertThrows(try engine.save(ea)) { $0 == .authorizationRequired }
+        XCTAssertEqual(try engine.record(a.id).title, "A")
+
+        // A grant is for one item only…
+        try engine.authorizeEdit(a.id, reason: "test")
+        assertThrows(try engine.save(eb)) { $0 == .authorizationRequired }
+        // …and is used up by one save.
+        try engine.save(ea)
+        XCTAssertEqual(try engine.record(a.id).title, "A2")
+        ea.title = "A3"
+        assertThrows(try engine.save(ea)) { $0 == .authorizationRequired }
+
+        // The reveal/copy grace window doesn't cover edits: each one prompts again.
+        let before = keys.loadCount
+        try engine.authorizeEdit(a.id, reason: "test")
+        try engine.authorizeEdit(a.id, reason: "test")
+        XCTAssertEqual(keys.loadCount, before + 2)
+
+        // Grants expire, and locking drops them.
+        clock += VaultEngine.editGrantLifetimeMs + 1
+        assertThrows(try engine.save(ea)) { $0 == .authorizationRequired }
+        try engine.authorizeEdit(b.id, reason: "test")
+        engine.lock()
+        try engine.unlock()
+        assertThrows(try engine.save(eb)) { $0 == .authorizationRequired }
+
+        // A cancelled check grants nothing.
+        keys.behaviour = .cancel
+        assertThrows(try engine.authorizeEdit(b.id, reason: "test")) { $0 == .authorizationCancelled }
+        keys.behaviour = .succeed
+        assertThrows(try engine.save(eb)) { $0 == .authorizationRequired }
+
+        // New items don't need a check; closing the editor drops an unused grant.
+        _ = try add("C")
+        try engine.authorizeEdit(b.id, reason: "test")
+        engine.endEdit()
+        assertThrows(try engine.save(eb)) { $0 == .authorizationRequired }
+    }
+
+    func testDeletingAlwaysNeedsAFreshBiometricCheck() throws {
+        try createAndUnlock()
+        let a = try add("A")
+        keys.behaviour = .cancel
+        assertThrows(try engine.moveToTrash(a.id)) { $0 == .authorizationCancelled }
+        XCTAssertFalse(try engine.record(a.id).isTrashed, "cancelled check → item stays")
+        keys.behaviour = .succeed
+        let before = keys.loadCount
+        try engine.moveToTrash(a.id)
+        XCTAssertTrue(try engine.record(a.id).isTrashed)
+        XCTAssertEqual(keys.loadCount, before + 1)
+        try engine.restoreFromTrash(a.id)   // restoring isn't a delete: no prompt
+        XCTAssertEqual(keys.loadCount, before + 1)
+    }
+
     func testSearchCoversMetadataNotSecrets() throws {
         try createAndUnlock()
         var r = try engine.makeNewRecord(kind: .password, title: "Mail")
@@ -190,6 +255,7 @@ final class VaultEngineTests: XCTestCase {
         e.title = "Y"
         e.createdAt = 0   // attempts to change creation time are ignored
         clock += 5_000
+        try engine.authorizeEdit(e.id, reason: "test")
         try engine.save(e)
         let saved = try engine.record(r.id)
         XCTAssertEqual(saved.revision, r.revision + 1)

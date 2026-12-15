@@ -136,6 +136,7 @@ enum DemoData {
             for key in ["password", "Uber", "codes"] {
                 var r = try e.record(ids[key]!)
                 r.notes += " (edited on this device)"
+                try e.authorizeEdit(r.id, reason: "edit a demo item")
                 try e.save(r)
             }
             plan = try e.planImport(backup.data, phrase: phrase)
