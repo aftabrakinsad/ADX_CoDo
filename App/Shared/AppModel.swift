@@ -344,7 +344,7 @@ final class AppModel: ObservableObject {
             return
         }
         #endif
-        guard await run({ try $0.authorize(.copy, reason: "copy \(label)") }) != nil else { return }
+        guard await run({ try $0.authorize(.copy, reason: "copy a value") }) != nil else { return }
         SecureClipboard.shared.copy(value, clearAfter: settings.clipboardClearSeconds)
         showToast("\(label) copied — clears in \(settings.clipboardClearSeconds)s.")
     }
@@ -360,11 +360,10 @@ final class AppModel: ObservableObject {
     }
 
     func save(_ record: VaultRecord) async -> Bool {
-        let title = Self.short(record.title)
         let saved = await run { (e: VaultEngine) -> Void in
             // If the editor stayed open past the edit permission, ask again rather than lose the changes.
             if e.needsEditAuthorization(record.id) {
-                try e.authorizeEdit(record.id, reason: "save changes to “\(title)”")
+                try e.authorizeEdit(record.id, reason: "save your changes")
             }
             try e.save(record)
         }
@@ -375,7 +374,7 @@ final class AppModel: ObservableObject {
 
     /// Opens the editor for an existing item after a fresh Touch ID / Face ID check.
     func beginEdit(_ record: VaultRecord) async {
-        let granted = await run({ try $0.authorizeEdit(record.id, reason: "edit “\(Self.short(record.title))”") })
+        let granted = await run({ try $0.authorizeEdit(record.id, reason: "edit an item") })
         if granted != nil { sheet = .edit(record, isNew: false) }
     }
 
@@ -383,17 +382,12 @@ final class AppModel: ObservableObject {
     func endEdit() async { await run { $0.endEdit() } }
 
     func moveToTrash(_ id: RecordID) async {
-        let title = records.first(where: { $0.id == id }).map { Self.short($0.title) } ?? "this item"
-        guard await run({ try $0.moveToTrash(id, reason: "move “\(title)” to the Trash") }) != nil else { return }
+        guard await run({ try $0.moveToTrash(id, reason: "move an item to the Trash") }) != nil else { return }
         showToast("Moved to Trash. Items are deleted permanently after 30 days.")
     }
 
-    /// Item titles in Touch ID prompts are kept short.
-    static func short(_ title: String) -> String {
-        let t = title.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !t.isEmpty else { return "this item" }
-        return t.count > 40 ? String(t.prefix(39)) + "…" : t
-    }
+    // Touch ID / Face ID reason strings never include item titles or other vault content:
+    // macOS writes the reason text to its system log, which is outside the encrypted vault.
 
     func restoreFromTrash(_ id: RecordID) async { await run { try $0.restoreFromTrash(id) } }
 
