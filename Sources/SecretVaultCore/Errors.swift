@@ -42,6 +42,8 @@ public enum VaultError: Error, Equatable, Sendable {
     // Policy
     case policyDenied(String)
     case authorizationRequired           // an edit or delete was attempted without a fresh check
+    case tryAgainLater(seconds: Int)     // too many wrong recovery phrases in a row
+    case rebindUnavailable               // this vault has no fingerprint-change recovery block
     case importConflictUnresolved
 }
 
@@ -56,6 +58,8 @@ extension VaultError: LocalizedError {
         case .unsafeParameters(let m): return "Unsafe or unknown parameters: \(m)."
         case .resourceLimitExceeded(let m): return "Size limit exceeded: \(m)."
         case .validationFailed(let f, let r): return "\(f): \(r)"
+        case .tryAgainLater(let s): return "Too many wrong attempts. Try again in \(s < 120 ? "\(s) seconds" : "\((s + 59) / 60) minutes")."
+        case .rebindUnavailable: return "This vault can only be recovered from a backup file."
         case .authorizationRequired: return "Confirm with Touch ID or Face ID to change or delete items."
         case .recordNotFound: return "The item no longer exists."
         case .duplicateRecordID: return "Duplicate item identifier."

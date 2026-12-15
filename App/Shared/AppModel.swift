@@ -17,7 +17,7 @@ enum SidebarFilter: Hashable {
 
 enum ActiveSheet: Identifiable {
     case edit(VaultRecord, isNew: Bool)
-    case export, importBackup, settings, drill, diagnostics
+    case export, importBackup, settings, drill, diagnostics, enableRelink
 
     var id: String {
         switch self {
@@ -27,6 +27,7 @@ enum ActiveSheet: Identifiable {
         case .settings: return "settings"
         case .drill: return "drill"
         case .diagnostics: return "diagnostics"
+        case .enableRelink: return "enable-relink"
         }
     }
 }
@@ -55,6 +56,10 @@ final class AppModel: ObservableObject {
     @Published private(set) var state: AuthState = .noVault
     @Published private(set) var records: [VaultRecord] = []
     @Published private(set) var manifest: Manifest?
+    /// Fingerprint-change re-link (ADR-021).
+    @Published private(set) var rebindEnabled = false
+    @Published private(set) var rebindStatus: VaultEngine.RebindStatus = .unavailable
+    @Published private(set) var keyLostNoticedAt: Int64?
     @Published var filter: SidebarFilter = .all
     @Published var searchText = ""
     @Published var selection: RecordID?
@@ -175,15 +180,20 @@ final class AppModel: ObservableObject {
     }
 
     func refresh() async {
-        let snapshot = try? await perform { e -> (AuthState, [VaultRecord], Manifest?) in
+        let snapshot = try? await perform { e -> (AuthState, [VaultRecord], Manifest?, Bool, VaultEngine.RebindStatus, Int64?) in
             let recs = e.state == .unlocked ? ((try? e.search()) ?? []) + ((try? e.search(trashed: true)) ?? []) : []
-            return (e.state, recs, e.manifest)
+            var relink = VaultEngine.RebindStatus.unavailable
+            if case .recoveryRequired = e.state { relink = e.rebindStatus() }
+            return (e.state, recs, e.manifest, e.rebindEnabled, relink, e.keyLostNoticedAt)
         }
         guard let snap = snapshot else { return }
-        let (s, recs, m) = snap
+        let (s, recs, m, relinkOn, relink, noticed) = snap
         state = s
         records = recs
         manifest = m
+        rebindEnabled = relinkOn
+        rebindStatus = relink
+        keyLostNoticedAt = noticed
         if s != .unlocked {
             revealed.removeAll()
             revealTimers.values.forEach { $0.invalidate() }
@@ -502,6 +512,26 @@ final class AppModel: ObservableObject {
 
     func recoveryDrill(data: Data, phrase: RecoveryPhrase) async -> DrillReport? {
         await run { try $0.recoveryDrill(data, phrase: phrase) }
+    }
+
+    // MARK: Fingerprint-change re-link (ADR-021)
+
+    /// Proves ownership with the recovery phrase after a fingerprint / Face ID change and links
+    /// the vault to the current enrollment. The lock screen then asks for Touch ID / Face ID.
+    func relink(phrase: RecoveryPhrase) async -> Bool {
+        guard await run({ try $0.rebindWithPhrase(phrase) }) != nil else { return false }
+        showToast("Confirmed. Secret Vault now uses your current \(biometryName).")
+        return true
+    }
+
+    /// Turns the re-link on for a vault made before it existed (needs Touch ID and the phrase).
+    func enableRelink(phrase: RecoveryPhrase) async -> Bool {
+        let ok = await run({ (e: VaultEngine) -> Void in
+            try e.authorize(.changeSettings, reason: "turn on fingerprint-change protection")
+            try e.enableRebind(phrase: phrase)
+        }) != nil
+        if ok { showToast("Turned on. If \(biometryName) changes, your recovery phrase confirms it's you.") }
+        return ok
     }
 
     func restore(data: Data, phrase: RecoveryPhrase) async -> Bool {

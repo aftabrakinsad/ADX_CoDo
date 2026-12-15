@@ -21,4 +21,5 @@
 | [ADR-017](ADR-017.md) | App Sandbox without network entitlements | Accepted — added during implementation |
 | [ADR-018](ADR-018.md) | Vendored Argon2 reference implementation | Accepted — added during implementation |
 | [ADR-019](ADR-019.md) | Single-file vault replaced atomically | Accepted — added during implementation |
-- [ADR-020](ADR-020.md): Every edit and every delete needs a fresh biometric check
+| [ADR-020](ADR-020.md) | Every edit and every delete needs a fresh biometric check | Accepted |
+| [ADR-021](ADR-021.md) | Confirm a fingerprint / Face ID change with the recovery phrase | Accepted |

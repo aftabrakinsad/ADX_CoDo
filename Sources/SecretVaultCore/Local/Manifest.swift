@@ -60,6 +60,8 @@ public struct Manifest: Equatable, Sendable {
     public var phraseVerifier: Data              // HMAC-SHA-256(phraseVerifierKey, canonical phrase)
     public var lastExport: ExportMarker?
     public var lastVerifiedDrillAt: Int64?
+    /// Random key for the fingerprint-change re-link section (ADR-021); nil when that's off.
+    public var rebindKey: Data? = nil
     public var settings: VaultSettings
     public var events: [AuditEvent]
 
@@ -92,6 +94,7 @@ public struct Manifest: Equatable, Sendable {
         ]
         if let e = lastExport { m["lastExport"] = .map(["revision": .unsigned(e.revision), "at": .int(e.at)]) }
         if let d = lastVerifiedDrillAt { m["lastDrill"] = .int(d) }
+        if let k = rebindKey { m["rebindKey"] = .bytes(k) }
         return CBOREncoder.encode(.map(m))
     }
 
@@ -140,8 +143,10 @@ public struct Manifest: Equatable, Sendable {
             lastExport: lastExport,
             lastVerifiedDrillAt: try f.optional("lastDrill").map { try $0.asInt64("lastDrill") },
             settings: settings,
-            events: events)
+            events: events,
+            rebindKey: try f.optional("rebindKey").map { try $0.asBytes("rebindKey") })
         try f.finish()
+        if let k = m.rebindKey, k.count != RebindSection.keyLength { throw VaultError.malformedInput("re-link key length") }
         guard m.phraseVerifier.count == 32, m.phraseVerifierKey.count == 32 else { throw VaultError.malformedInput("phrase verifier length") }
         for (a, b) in zip(m.entries, m.entries.dropFirst()) where !(a.id < b.id) {
             throw VaultError.integrityFailure("manifest records not strictly ordered")

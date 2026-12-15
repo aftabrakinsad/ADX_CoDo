@@ -283,28 +283,144 @@ struct RecoveryView: View {
     let isIntegrity: Bool
     @State private var showRestore = false
 
+    private var canRelink: Bool {
+        if !isIntegrity, case .available = model.rebindStatus { return true }
+        return false
+    }
+
     var body: some View {
         CenteredScroll(maxWidth: 560) {
-            VStack(spacing: 16) {
-                Image(systemName: isIntegrity ? "exclamationmark.octagon" : "person.badge.key")
-                    .font(.system(size: 52, weight: .light))
-                    .foregroundStyle(isIntegrity ? .red : .orange)
-                Text(title).font(.title2.weight(.semibold)).multilineTextAlignment(.center)
-                Text(message).foregroundStyle(.secondary).multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-                Text(isIntegrity
-                     ? "The vault file was modified, damaged or replaced. Nothing was repaired automatically. Restore from your most recent backup; the damaged file is kept for inspection."
-                     : "This usually happens after fingerprints or Face ID are changed in Settings. The old key can't be recovered by design. Restore from your encrypted backup with your recovery phrase.")
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-                AdaptiveStack(spacing: 12, horizontalAlignment: .center) {
-                    #if os(macOS)
-                    Button("Show vault folder") { NSWorkspace.shared.activateFileViewerSelecting([model.engine.vaultURL]) }
-                    #endif
-                    Button("Restore from backup…") { showRestore = true }.buttonStyle(.borderedProminent)
+            if canRelink {
+                RelinkPanel(showRestore: $showRestore)
+            } else {
+                VStack(spacing: 16) {
+                    Image(systemName: isIntegrity ? "exclamationmark.octagon" : "person.badge.key")
+                        .font(.system(size: 52, weight: .light))
+                        .foregroundStyle(isIntegrity ? .red : .orange)
+                    Text(title).font(.title2.weight(.semibold)).multilineTextAlignment(.center)
+                    Text(message).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text(isIntegrity
+                         ? "The vault file was modified, damaged or replaced. Nothing was repaired automatically. Restore from your most recent backup; the damaged file is kept for inspection."
+                         : "This usually happens after fingerprints or Face ID are changed in Settings. The old key can't be recovered by design. Restore from your encrypted backup with your recovery phrase.")
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                    AdaptiveStack(spacing: 12, horizontalAlignment: .center) {
+                        #if os(macOS)
+                        Button("Show vault folder") { NSWorkspace.shared.activateFileViewerSelecting([model.engine.vaultURL]) }
+                        #endif
+                        Button("Restore from backup…") { showRestore = true }.buttonStyle(.borderedProminent)
+                    }
                 }
             }
         }
         .sheet(isPresented: $showRestore) { RestoreSheet().environmentObject(model) }
+    }
+}
+
+/// After a fingerprint / Face ID change (ADR-021): warn first, then let the owner confirm with
+/// the recovery phrase. The warning comes before the phrase field on purpose.
+struct RelinkPanel: View {
+    @EnvironmentObject var model: AppModel
+    @Binding var showRestore: Bool
+    @State private var phraseText = ""
+
+    private var changed: Bool? {
+        if case .available(let c) = model.rebindStatus { return c }
+        return nil
+    }
+
+    private var headline: String {
+        changed == false
+            ? "Secret Vault's key is no longer usable on this \(Platform.deviceNoun)"
+            : "\(model.biometryName) on this \(Platform.deviceNoun) has changed"
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                Image(systemName: "person.badge.key").foregroundStyle(.orange).font(.title2)
+                Text(headline).font(.title2.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
+            }
+            if let at = model.keyLostNoticedAt {
+                Text("Noticed \(Format.date(at)). The vault is locked and nothing in it has changed.")
+                    .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+
+            // 1. The warning.
+            VStack(alignment: .leading, spacing: 8) {
+                Label("Didn't change it yourself?", systemImage: "exclamationmark.triangle.fill")
+                    .font(.headline).foregroundStyle(.orange)
+                Text("Someone may know your \(Platform.deviceNoun) password. **Don't enter your recovery phrase on this \(Platform.deviceNoun).** Change your password, check \(model.biometryName) in Settings, and restore your backup on a device you trust.")
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
+            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Color.orange.opacity(0.4)))
+
+            // 2. The owner's path.
+            VStack(alignment: .leading, spacing: 8) {
+                Text("If it was you").font(.headline)
+                Text("Enter your 6-word recovery phrase to confirm. Nothing is lost: the vault gets a new key linked to your current \(model.biometryName), and the change is saved in its history.")
+                    .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                PhraseField(text: $phraseText)
+                if model.errorMessage != nil { InlineError() }
+                if model.busy {
+                    HStack(spacing: 8) { ProgressView().controlSize(.small); Text("Checking your phrase…") }
+                        .foregroundStyle(.secondary)
+                }
+                ActionRow {
+                    Button("Restore from backup instead…") { showRestore = true }
+                } primary: {
+                    Button("Confirm It's Me") {
+                        guard let phrase = try? RecoveryPhrase(parsing: phraseText) else { return }
+                        Task {
+                            if await model.relink(phrase: phrase) { phraseText = "" }
+                        }
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .keyboardShortcut(.defaultAction)
+                    .disabled((try? RecoveryPhrase(parsing: phraseText)) == nil || model.busy)
+                }
+            }
+        }
+    }
+}
+
+/// Turns on fingerprint-change protection for a vault created before it existed.
+struct EnableRelinkSheet: View {
+    @EnvironmentObject var model: AppModel
+    @Environment(\.dismiss) private var dismiss
+    @State private var phraseText = ""
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    Text("If \(model.biometryName) on this \(Platform.deviceNoun) ever changes, Secret Vault will ask for your recovery phrase to confirm it's you, instead of needing a backup file. Nothing is lost either way.")
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text("To turn this on, enter this vault's recovery phrase once. Secret Vault also switches to a new vault key.")
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Section { PhraseField(text: $phraseText) }
+                if model.errorMessage != nil { Section { InlineError() } }
+                if model.busy { Section { ProgressView("Setting up…") } }
+            }
+            .formStyle(.grouped)
+            .navigationTitle("Fingerprint Changes")
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { model.errorMessage = nil; dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Turn On") {
+                        guard let phrase = try? RecoveryPhrase(parsing: phraseText) else { return }
+                        Task { if await model.enableRelink(phrase: phrase) { dismiss() } }
+                    }
+                    .disabled((try? RecoveryPhrase(parsing: phraseText)) == nil || model.busy)
+                }
+            }
+        }
+        .sheetSize(width: 540, height: 440)
     }
 }

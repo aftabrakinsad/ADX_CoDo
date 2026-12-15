@@ -10,6 +10,7 @@ struct DemoConfig {
         "onboarding", "phrase", "verify", "locked", "recovery", "integrity",
         "sidebar", "list", "trash", "detail-password", "detail-totp", "detail-codes", "detail-ssh", "detail-note",
         "editor-password", "editor-totp", "editor-codes", "export", "import", "drill", "settings", "diagnostics",
+        "enable-relink",
     ]
 
     let screen: String
@@ -55,6 +56,7 @@ struct DemoConfig {
         case "drill": return .drill
         case "settings": return .settings
         case "diagnostics": return .diagnostics
+        case "enable-relink": return .enableRelink
         default: return nil
         }
     }
@@ -69,9 +71,11 @@ enum DemoData {
         case "onboarding", "phrase", "verify": return (nil, nil)
         default: break
         }
+        keys.biometryState = Data(repeating: 0xA1, count: 32)
         try e.createVault(phrase: phrase)
         if config.screen == "locked" || config.screen == "touchid" { return (nil, nil) }
         if config.screen == "recovery" {
+            keys.biometryState = Data(repeating: 0xB2, count: 32)   // "fingerprints changed"
             keys.behaviour = .invalidated
             try? e.unlock()
             return (nil, nil)

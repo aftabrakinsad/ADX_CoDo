@@ -5,6 +5,7 @@ import Foundation
 ///
 /// File layout (big-endian):
 ///   header (32)   "SVLOC001" | version u16 | suite u16 | flags u16 | keyGeneration u16 | vaultID (16)
+///   [re-link]     only when flags has bit 0 set — see RebindSection / SV-LOCAL-1 §8
 ///   manifest      nonce (12) | ctLen u32 | ciphertext | tag (16)
 ///   count u32
 ///   count ×       recordID (16) | nonce (12) | ctLen u32 | ciphertext | tag (16)
@@ -14,6 +15,9 @@ public enum LocalFormat {
     public static let version: UInt16 = 1
     public static let suiteAES256GCM_HKDFSHA256: UInt16 = 1
     public static let headerLength = 32
+    /// Header flag: a fingerprint-change re-link section follows the header (ADR-021).
+    public static let flagRebind: UInt16 = 0x0001
+    static let knownFlags: UInt16 = flagRebind
     public static let maxRecords = 20_000
     public static let maxFileBytes = 512 * 1_024 * 1_024
     public static let maxManifestCiphertext = 8 * 1_024 * 1_024
@@ -30,13 +34,15 @@ public struct LocalHeader: Equatable, Sendable {
     public let keyGeneration: UInt16
     public let vaultID: VaultID
 
-    public init(keyGeneration: UInt16, vaultID: VaultID) {
+    public init(keyGeneration: UInt16, vaultID: VaultID, flags: UInt16 = 0) {
         self.version = LocalFormat.version
         self.suite = LocalFormat.suiteAES256GCM_HKDFSHA256
-        self.flags = 0
+        self.flags = flags
         self.keyGeneration = keyGeneration
         self.vaultID = vaultID
     }
+
+    public var hasRebind: Bool { flags & LocalFormat.flagRebind != 0 }
 
     public var bytes: Data {
         var w = ByteWriter()
@@ -60,10 +66,11 @@ public struct LocalHeader: Equatable, Sendable {
         }
         let suite = try r.readUInt16()
         guard suite == LocalFormat.suiteAES256GCM_HKDFSHA256 else { throw VaultError.unsafeParameters("cipher suite \(suite)") }
-        guard try r.readUInt16() == 0 else { throw VaultError.unsafeParameters("unknown flags") }
+        let flags = try r.readUInt16()
+        guard flags & ~LocalFormat.knownFlags == 0 else { throw VaultError.unsafeParameters("unknown flags") }
         let gen = try r.readUInt16()
         let vid = try VaultID(bytes: r.readData(16))
-        return LocalHeader(keyGeneration: gen, vaultID: vid)
+        return LocalHeader(keyGeneration: gen, vaultID: vid, flags: flags)
     }
 
     /// Reads only the header of a vault file, e.g. to learn which key generation to request.
@@ -73,6 +80,18 @@ public struct LocalHeader: Equatable, Sendable {
         let data = try fh.read(upToCount: LocalFormat.headerLength) ?? Data()
         var r = ByteReader(data)
         return try parse(&r)
+    }
+
+    /// Reads the header and, if present, the re-link section — no key needed.
+    public static func readWithRebind(from url: URL) throws -> (LocalHeader, RebindSection?, keyWrap: SealedParts?) {
+        let fh = try FileHandle(forReadingFrom: url)
+        defer { try? fh.close() }
+        let data = try fh.read(upToCount: 4_096) ?? Data()
+        var r = ByteReader(data)
+        let header = try parse(&r)
+        guard header.hasRebind else { return (header, nil, nil) }
+        let (section, wrap) = try RebindSection.parse(&r)
+        return (header, section, wrap)
     }
 }
 
@@ -143,16 +162,19 @@ public final class LocalVault {
     public private(set) var records: [RecordID: VaultRecord]
     private var envelopes: [RecordID: RecordEnvelope]
     private let key: SymmetricKey
+    /// Fingerprint-change re-link section (ADR-021); nil when the vault doesn't have one.
+    public private(set) var rebind: RebindSection?
     public var faults: WriteFaultInjector?
 
     private init(fileURL: URL, header: LocalHeader, manifest: Manifest, records: [RecordID: VaultRecord],
-                 envelopes: [RecordID: RecordEnvelope], key: SymmetricKey) {
+                 envelopes: [RecordID: RecordEnvelope], key: SymmetricKey, rebind: RebindSection? = nil) {
         self.fileURL = fileURL
         self.header = header
         self.manifest = manifest
         self.records = records
         self.envelopes = envelopes
         self.key = key
+        self.rebind = rebind
     }
 
     public var vaultID: VaultID { header.vaultID }
@@ -191,6 +213,7 @@ public final class LocalVault {
 
     public static func create(at url: URL, vaultID: VaultID, key: SymmetricKey, keyGeneration: UInt16,
                               phrase: RecoveryPhrase, settings: VaultSettings = VaultSettings(),
+                              rebind: (section: RebindSection, rebindKey: Data)? = nil,
                               faults: WriteFaultInjector? = nil) throws -> LocalVault {
         guard !FileManager.default.fileExists(atPath: url.path) else { throw VaultError.vaultAlreadyExists }
         let now = Clock.nowMillis()
@@ -200,8 +223,10 @@ public final class LocalVault {
                                 phraseVerifier: phraseVerifier(verifierKey: verifierKey, phrase: phrase),
                                 lastExport: nil, lastVerifiedDrillAt: nil, settings: settings, events: [])
         manifest.log("vault-created", at: now)
-        let vault = LocalVault(fileURL: url, header: LocalHeader(keyGeneration: keyGeneration, vaultID: vaultID),
-                               manifest: manifest, records: [:], envelopes: [:], key: key)
+        manifest.rebindKey = rebind?.rebindKey
+        let flags = rebind == nil ? 0 : LocalFormat.flagRebind
+        let vault = LocalVault(fileURL: url, header: LocalHeader(keyGeneration: keyGeneration, vaultID: vaultID, flags: flags),
+                               manifest: manifest, records: [:], envelopes: [:], key: key, rebind: rebind?.section)
         vault.faults = faults
         try vault.writeFile(manifest: manifest, envelopes: [:])
         return vault
@@ -223,6 +248,11 @@ public final class LocalVault {
         var r = ByteReader(data)
         let header = try LocalHeader.parse(&r)
         let headerBytes = header.bytes
+        var rebind: (section: RebindSection, keyWrap: SealedParts)?
+        if header.hasRebind {
+            let (section, wrap) = try RebindSection.parse(&r)
+            rebind = (section, wrap)
+        }
 
         func readSealed(maxCiphertext: Int) throws -> SealedParts {
             let nonce = try r.readData(AEAD.nonceLength)
@@ -242,6 +272,19 @@ public final class LocalVault {
             throw VaultError.integrityFailure("manifest failed authentication")
         }
         let manifest = try Manifest.decode(manifestPlain)
+        // The re-link section and the manifest's copy of its key must agree, and the section must
+        // unwrap to exactly this vault key — otherwise something has been tampered with.
+        switch (rebind, manifest.rebindKey) {
+        case (nil, nil): break
+        case let (section?, rebindKey?):
+            let vrk = try RebindSection.openKeyWrap(section.keyWrap, rebindKey: rebindKey, header: headerBytes,
+                                                    biometryHash: section.section.biometryHash)
+            guard Bytes.constantTimeEqual(vrk, key.rawData()) else {
+                throw VaultError.integrityFailure("re-link section does not match the vault key")
+            }
+        default:
+            throw VaultError.integrityFailure("re-link section and manifest disagree")
+        }
 
         let count = Int(try r.readUInt32())
         guard count <= LocalFormat.maxRecords else { throw VaultError.resourceLimitExceeded("too many records") }
@@ -278,7 +321,7 @@ public final class LocalVault {
             throw VaultError.integrityFailure("file contains records not listed in the manifest")
         }
         return LocalVault(fileURL: url, header: header, manifest: manifest, records: records,
-                          envelopes: envelopes, key: key)
+                          envelopes: envelopes, key: key, rebind: rebind?.section)
     }
 
     // MARK: Commit
@@ -331,6 +374,16 @@ public final class LocalVault {
         let headerBytes = header.bytes
         var w = ByteWriter()
         w.append(headerBytes)
+        switch (header.hasRebind, rebind, manifest.rebindKey) {
+        case (false, nil, nil): break
+        case let (true, section?, rebindKey?):
+            // Re-sealed on every save, so the section always wraps the current key and header.
+            let wrap = try RebindSection.sealKeyWrap(vrk: key, rebindKey: rebindKey, header: headerBytes,
+                                                     biometryHash: section.biometryHash)
+            w.append(section.encode(keyWrap: wrap))
+        default:
+            throw VaultError.integrityFailure("re-link state is inconsistent")
+        }
         let m = try AEAD.seal(manifest.encode(), key: Self.manifestKey(key, vaultID: header.vaultID),
                               aad: LocalFormat.manifestInfo + headerBytes)
         w.append(m.nonce); w.appendUInt32(UInt32(m.ciphertext.count)); w.append(m.ciphertext); w.append(m.tag)
@@ -349,12 +402,23 @@ public final class LocalVault {
     /// Re-encrypts every record and the manifest under `newKey` (fresh nonces) and writes the
     /// file atomically. The caller stores `newKey` in the Keychain under `newGeneration` *before*
     /// calling this and deletes the old item afterwards.
-    public func rekeyed(to newKey: SymmetricKey, newGeneration: UInt16) throws -> LocalVault {
-        let newHeader = LocalHeader(keyGeneration: newGeneration, vaultID: header.vaultID)
-        let rotated = LocalVault(fileURL: fileURL, header: newHeader, manifest: manifest, records: records,
-                                 envelopes: [:], key: newKey)
+    ///
+    /// `rebind` replaces the re-link section (used when turning it on, or re-linking after a
+    /// fingerprint change); `biometryHash` refreshes the stored enrollment marker. Otherwise the
+    /// existing section is kept and re-sealed for the new key.
+    public func rekeyed(to newKey: SymmetricKey, newGeneration: UInt16, event: String = "key-rotated",
+                        rebind newRebind: (section: RebindSection, rebindKey: Data)? = nil,
+                        biometryHash: Data? = nil) throws -> LocalVault {
+        var section = newRebind?.section ?? rebind
+        var m = manifest
+        if let newRebind { m.rebindKey = newRebind.rebindKey }
+        if let biometryHash, section != nil { section!.biometryHash = RebindSection.normalised(biometryHash) }
+        let flags = section == nil ? 0 : LocalFormat.flagRebind
+        let newHeader = LocalHeader(keyGeneration: newGeneration, vaultID: header.vaultID, flags: flags)
+        let rotated = LocalVault(fileURL: fileURL, header: newHeader, manifest: m, records: records,
+                                 envelopes: [:], key: newKey, rebind: section)
         rotated.faults = faults
-        try rotated.commit(upserts: Array(records.values), event: "key-rotated")
+        try rotated.commit(upserts: Array(records.values), event: event)
         return rotated
     }
 }

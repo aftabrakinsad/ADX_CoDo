@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import LocalAuthentication
 import os
@@ -44,6 +45,23 @@ public final class BiometricKeyStore: VaultKeyStore {
 
     public init(service: String = BiometricKeyStore.vaultService) {
         self.service = service
+    }
+
+    /// SHA-256 of the current biometric enrollment state (changes when a fingerprint or face is
+    /// added or removed). Used only to tell the user "your fingerprints changed" (ADR-021).
+    public func biometryStateHash() -> Data? {
+        let context = LAContext()
+        defer { context.invalidate() }
+        var error: NSError?
+        guard context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: &error) else { return nil }
+        let state: Data?
+        if #available(macOS 15.0, iOS 18.0, *) {
+            state = context.domainState.biometry.stateHash
+        } else {
+            state = context.evaluatedPolicyDomainState
+        }
+        guard let state, !state.isEmpty else { return nil }
+        return Data(SHA256.hash(data: state))
     }
 
     func account(_ vaultID: VaultID, _ generation: UInt16) -> String { "\(vaultID)-g\(generation)" }
@@ -111,6 +129,7 @@ public final class BiometricKeyStore: VaultKeyStore {
         context.touchIDAuthenticationAllowableReuseDuration = 0   // never reuse an earlier unlock
         defer { context.invalidate() }
 
+        var evaluatedInWindow = false
         if let presenter, !Thread.isMainThread {
             // Don't ask for a fingerprint for a key that isn't there.
             if case .missing = presence(account: account) { throw VaultError.keyNotFound }
@@ -119,6 +138,7 @@ public final class BiometricKeyStore: VaultKeyStore {
             Thread.sleep(forTimeInterval: 0.25)   // let the in-window view attach to the context
             Self.log.notice("keychain: evaluating access control in-window")
             try Self.evaluate(context, reason: reason)
+            evaluatedInWindow = true
         }
 
         var query = baseQuery(account: account)
@@ -131,6 +151,9 @@ public final class BiometricKeyStore: VaultKeyStore {
         Self.log.notice("keychain: request finished, OSStatus \(status, privacy: .public)")
         guard status == errSecSuccess else {
             if status == errSecAuthFailed, Self.isLockedOut() { throw VaultError.biometryLockout }
+            // The fingerprint was just accepted for this very access control, yet the item refuses
+            // it: the item is still bound to the previous enrollment, i.e. the key is gone.
+            if evaluatedInWindow, status == errSecAuthFailed { throw VaultError.keyNotFound }
             throw Self.map(status)
         }
         guard let data = result as? Data, data.count == 32 else {

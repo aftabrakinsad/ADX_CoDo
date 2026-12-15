@@ -21,6 +21,8 @@ public final class VaultEngine: @unchecked Sendable {   // confined to one seria
     public let keyStore: VaultKeyStore
     public var backupProfile: KDFProfile = .standardV1
     public var backupOpenOptions = BackupOpenOptions()
+    /// Argon2id profile for the fingerprint-change re-link section (tests use a fast one).
+    public var rebindProfile: KDFProfile = .rebindV1
     public var now: () -> Int64 = Clock.nowMillis
     public var faults: WriteFaultInjector?
     /// Called after every successful write (the app uses it to re-apply backup exclusion).
@@ -33,6 +35,8 @@ public final class VaultEngine: @unchecked Sendable {   // confined to one seria
     private var editGrant: (id: RecordID, at: Int64)?
     /// How long an edit grant lasts while the editor is open.
     public static let editGrantLifetimeMs: Int64 = 15 * 60 * 1_000
+    /// When this run first found the vault key unusable (shown to the user, then logged).
+    public private(set) var keyLostNoticedAt: Int64?
 
     public var state: AuthState { machine.state }
     public var vaultURL: URL { directory.appendingPathComponent(Self.vaultFileName) }
@@ -58,10 +62,12 @@ public final class VaultEngine: @unchecked Sendable {   // confined to one seria
         let vaultID = try VaultID.random()
         var raw = try SecureRandom.bytes(32)
         defer { Bytes.wipe(&raw) }
+        let rebind = try RebindSection.make(phrase: phrase, vaultID: vaultID, profile: rebindProfile,
+                                            biometryHash: keyStore.biometryStateHash())
         try keyStore.storeNewKey(raw, vaultID: vaultID, generation: 1)
         do {
             _ = try LocalVault.create(at: vaultURL, vaultID: vaultID, key: SymmetricKey(data: raw),
-                                      keyGeneration: 1, phrase: phrase, faults: faults)
+                                      keyGeneration: 1, phrase: phrase, rebind: rebind, faults: faults)
         } catch {
             try? keyStore.deleteKey(vaultID: vaultID, generation: 1)
             throw error
@@ -93,6 +99,13 @@ public final class VaultEngine: @unchecked Sendable {   // confined to one seria
             machine.handle(.authSucceeded)
             try? purgeExpiredTrash()   // housekeeping must never block access
         } catch VaultError.keyNotFound {
+            keyLostNoticedAt = keyLostNoticedAt ?? now()
+            machine.handle(.bindingInvalidated)
+            throw VaultError.keyNotFound
+        } catch VaultError.authorizationFailed where biometryChangedSinceLink() == true {
+            // Some systems report a re-enrolled sensor as a plain auth failure; the enrollment
+            // marker tells us the key's binding is gone, so offer recovery instead of retrying.
+            keyLostNoticedAt = keyLostNoticedAt ?? now()
             machine.handle(.bindingInvalidated)
             throw VaultError.keyNotFound
         } catch VaultError.authorizationCancelled {
@@ -353,10 +366,12 @@ public final class VaultEngine: @unchecked Sendable {   // confined to one seria
         defer { Bytes.wipe(&raw) }
         let staging = directory.appendingPathComponent("restore-\(vaultID).svdb")
         try? FileManager.default.removeItem(at: staging)
+        let rebind = try RebindSection.make(phrase: phrase, vaultID: vaultID, profile: rebindProfile,
+                                            biometryHash: keyStore.biometryStateHash())
         try keyStore.storeNewKey(raw, vaultID: vaultID, generation: 1)
         do {
             let fresh = try LocalVault.create(at: staging, vaultID: vaultID, key: SymmetricKey(data: raw),
-                                              keyGeneration: 1, phrase: phrase, faults: faults)
+                                              keyGeneration: 1, phrase: phrase, rebind: rebind, faults: faults)
             if !snap.records.isEmpty { try fresh.commit(upserts: snap.records, event: "restored-from-backup") }
             // Mark the restored content as backed up: it is exactly the backup's content.
             try fresh.updateManifest { $0.lastExport = ExportMarker(revision: $0.revision, at: snap.exportedAt) }
@@ -377,7 +392,13 @@ public final class VaultEngine: @unchecked Sendable {   // confined to one seria
 
     /// Generates a new vault key, re-encrypts everything, and retires the old Keychain item.
     public func rotateKey() throws {
-        let v = try unlocked()
+        vault = try rekey(try unlocked(), event: "key-rotated")
+    }
+
+    /// Stores a fresh key under the next generation (linked to the *current* biometric
+    /// enrollment), rewrites the file under it, then deletes the previous generation's item.
+    private func rekey(_ v: LocalVault, event: String,
+                       rebind: (section: RebindSection, rebindKey: Data)? = nil) throws -> LocalVault {
         let oldGen = v.header.keyGeneration
         guard oldGen < UInt16.max else { throw VaultError.policyDenied("key generation limit reached") }
         let newGen = oldGen + 1
@@ -389,15 +410,92 @@ public final class VaultEngine: @unchecked Sendable {   // confined to one seria
         try keyStore.storeNewKey(raw, vaultID: v.vaultID, generation: newGen)
         let rotated: LocalVault
         do {
-            rotated = try v.rekeyed(to: SymmetricKey(data: raw), newGeneration: newGen)
+            rotated = try v.rekeyed(to: SymmetricKey(data: raw), newGeneration: newGen, event: event,
+                                    rebind: rebind, biometryHash: keyStore.biometryStateHash())
         } catch {
             try? keyStore.deleteKey(vaultID: v.vaultID, generation: newGen)
             throw error
         }
-        vault = rotated
         written()
         try? keyStore.deleteKey(vaultID: v.vaultID, generation: oldGen)
+        return rotated
     }
+
+    // MARK: - Fingerprint-change re-link (ADR-021)
+
+    public enum RebindStatus: Equatable, Sendable {
+        /// The vault has no re-link section (made before this feature): only a backup can restore it.
+        case unavailable
+        /// The recovery phrase can re-link the vault. `fingerprintsChanged` is true when the
+        /// biometric enrollment differs from when the vault was last linked, false when it's the
+        /// same, nil when unknown.
+        case available(fingerprintsChanged: Bool?)
+    }
+
+    /// Whether this vault can be re-linked with the recovery phrase. Reads only the file header.
+    public func rebindStatus() -> RebindStatus {
+        guard let read = try? LocalHeader.readWithRebind(from: vaultURL), read.1 != nil else { return .unavailable }
+        return .available(fingerprintsChanged: biometryChangedSinceLink())
+    }
+
+    /// True/false when both the stored and the current enrollment markers are known.
+    func biometryChangedSinceLink() -> Bool? {
+        guard let read = try? LocalHeader.readWithRebind(from: vaultURL), let section = read.1,
+              !section.biometryHash.isEmpty, let current = keyStore.biometryStateHash() else { return nil }
+        return !Bytes.constantTimeEqual(section.biometryHash, current)
+    }
+
+    /// True when the open vault has a re-link section.
+    public var rebindEnabled: Bool { vault?.rebind != nil }
+
+    /// Adds the re-link section to an existing vault. Needs the vault open and its own recovery
+    /// phrase; the app asks for Touch ID (`.changeSettings`) first. Also rotates the vault key.
+    public func enableRebind(phrase: RecoveryPhrase) throws {
+        let v = try unlocked()
+        guard v.phraseMatches(phrase) else { throw VaultError.recoveryPhraseMismatch }
+        let rebind = try RebindSection.make(phrase: phrase, vaultID: v.vaultID, profile: rebindProfile,
+                                            biometryHash: keyStore.biometryStateHash())
+        vault = try rekey(v, event: "fingerprint-recovery-on", rebind: rebind)
+    }
+
+    /// After a biometric enrollment change: proves ownership with the recovery phrase, then
+    /// links the vault to the current enrollment under a brand-new key. Leaves the vault
+    /// locked, so the next step is a normal Touch ID / Face ID unlock with the new fingerprint.
+    public func rebindWithPhrase(_ phrase: RecoveryPhrase) throws {
+        guard case .recoveryRequired = machine.state else {
+            throw VaultError.policyDenied("Re-linking is only needed when the vault key is unavailable.")
+        }
+        let (header, sectionOpt, wrapOpt) = try LocalHeader.readWithRebind(from: vaultURL)
+        guard let section = sectionOpt, let wrap = wrapOpt else { throw VaultError.rebindUnavailable }
+        try throttle.checkAllowed(now: now())
+
+        let rebindKey: Data
+        do {
+            rebindKey = try section.unwrapRebindKey(phrase: phrase, vaultID: header.vaultID,
+                                                    allowTestProfiles: backupOpenOptions.allowTestProfiles)
+        } catch VaultError.wrongRecoveryPhrase {
+            throttle.recordFailure(now: now())
+            throw VaultError.wrongRecoveryPhrase
+        }
+        var raw = try RebindSection.openKeyWrap(wrap, rebindKey: rebindKey, header: header.bytes,
+                                                biometryHash: section.biometryHash)
+        defer { Bytes.wipe(&raw) }
+        let opened = try LocalVault.open(at: vaultURL, key: SymmetricKey(data: raw))   // full verification
+        guard opened.phraseMatches(phrase) else { throw VaultError.integrityFailure("re-link phrase check failed") }
+        opened.faults = faults
+
+        let noticed = keyLostNoticedAt ?? now()
+        try opened.updateManifest { $0.log("fingerprint-change-noticed", at: noticed) }
+        _ = try rekey(opened, event: "fingerprint-change-confirmed")
+        throttle.reset()
+        keyLostNoticedAt = nil
+        vault = nil
+        machine.handle(.restoreCompleted)   // → locked: unlock next with the current fingerprint
+    }
+
+    /// Wrong-phrase slow-down for re-linking. Kept in a small file next to the vault; an attacker
+    /// who can edit that folder can reset it, so the real protection is the Argon2id cost.
+    var throttle: RebindThrottle { RebindThrottle(url: directory.appendingPathComponent("relink-attempts")) }
 
     /// Deletes the vault file and its key. Call `authorize(.destructive, …)` first.
     /// Does not touch backups stored elsewhere and cannot guarantee physical erasure on SSDs.

@@ -9,6 +9,8 @@ public struct ByteWriter {
     public mutating func append(_ bytes: [UInt8]) { data.append(contentsOf: bytes) }
     public mutating func appendASCII(_ s: String) { data.append(contentsOf: Array(s.utf8)) }
 
+    public mutating func appendUInt8(_ v: UInt8) { data.append(v) }
+
     public mutating func appendUInt16(_ v: UInt16) {
         data.append(UInt8(truncatingIfNeeded: v >> 8))
         data.append(UInt8(truncatingIfNeeded: v))
@@ -47,6 +49,8 @@ public struct ByteReader {
     }
 
     public mutating func readData(_ count: Int) throws -> Data { Data(try read(count)) }
+
+    public mutating func readUInt8() throws -> UInt8 { try read(1)[0] }
 
     public mutating func readUInt16() throws -> UInt16 {
         let b = try read(2)

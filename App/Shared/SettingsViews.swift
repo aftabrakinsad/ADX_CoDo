@@ -46,6 +46,14 @@ struct SettingsSheet: View {
                 } header: { Text("Clipboard") }
 
                 Section {
+                    LabeledContent("If \(model.biometryName) changes") {
+                        Text(model.rebindEnabled ? "Your recovery phrase confirms it's you" : "Only a backup file can restore the vault")
+                            .multilineTextAlignment(.trailing)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    if !model.rebindEnabled {
+                        Button("Turn On Fingerprint-Change Protection…") { model.sheet = .enableRelink }
+                    }
                     Button("Rotate vault key…") { Task { await model.rotateKey() } }
                     Text("Re-encrypts everything under a new random key and replaces the Keychain item. Your recovery phrase and existing backups keep working.")
                         .font(.caption).foregroundStyle(.secondary)
@@ -137,7 +145,7 @@ struct DiagnosticsSheet: View {
                 if let m = model.manifest, !m.events.isEmpty {
                     Section("Recent activity (encrypted log)") {
                         ForEach(Array(m.events.suffix(20).reversed().enumerated()), id: \.offset) { _, e in
-                            LabeledContent(e.type, value: Format.date(e.at))
+                            LabeledContent(AuditEvent.label(for: e.type), value: Format.date(e.at))
                         }
                     }
                 }
@@ -294,6 +302,28 @@ struct AdaptiveStepper: View {
             }
         } else {
             Stepper(title, value: $value, in: range, step: step)
+        }
+    }
+}
+
+extension AuditEvent {
+    /// Readable names for the encrypted history.
+    static func label(for type: String) -> String {
+        switch type {
+        case "vault-created": return "Vault created"
+        case "unlock": return "Unlocked"
+        case "export": return "Backup exported"
+        case "import": return "Backup imported"
+        case "purge": return "Deleted permanently"
+        case "trash-expired": return "Old Trash items removed"
+        case "key-rotated": return "Vault key rotated"
+        case "settings-changed": return "Settings changed"
+        case "recovery-drill": return "Recovery drill"
+        case "restored-from-backup": return "Restored from backup"
+        case "fingerprint-recovery-on": return "Fingerprint-change protection turned on"
+        case "fingerprint-change-noticed": return "Fingerprint / Face ID change noticed"
+        case "fingerprint-change-confirmed": return "Change confirmed with recovery phrase"
+        default: return type
         }
     }
 }

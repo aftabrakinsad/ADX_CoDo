@@ -12,11 +12,16 @@ public struct KDFProfile: Equatable, Sendable {
     public static let standardV1 = KDFProfile(
         id: 1, argon2: Argon2Parameters(memoryKiB: 65_536, iterations: 3, lanes: 4, outputLength: 32), testOnly: false)
 
+    /// Fingerprint-change re-link (ADR-021): 4× the memory of standardV1, because this copy sits
+    /// next to the vault on the device and is used rarely. 256 MiB, 3 passes, 4 lanes.
+    public static let rebindV1 = KDFProfile(
+        id: 2, argon2: Argon2Parameters(memoryKiB: 262_144, iterations: 3, lanes: 4, outputLength: 32), testOnly: false)
+
     /// Cheap profile for unit tests. Rejected unless `BackupOpenOptions.allowTestProfiles` is set.
     public static let testOnlyFast = KDFProfile(
         id: 0x7F01, argon2: Argon2Parameters(memoryKiB: 256, iterations: 1, lanes: 1, outputLength: 32), testOnly: true)
 
-    public static let all: [KDFProfile] = [standardV1, testOnlyFast]
+    public static let all: [KDFProfile] = [standardV1, rebindV1, testOnlyFast]
 
     public static func lookup(_ id: UInt16, allowTest: Bool) throws -> KDFProfile {
         guard let p = all.first(where: { $0.id == id }), !p.testOnly || allowTest else {

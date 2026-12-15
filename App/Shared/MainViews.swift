@@ -24,6 +24,7 @@ struct MainView: View {
                     case .settings: SettingsSheet()
                     case .drill: DrillSheet()
                     case .diagnostics: DiagnosticsSheet()
+                    case .enableRelink: EnableRelinkSheet()
                     }
                 }
                 .modifier(SheetTracking())
@@ -188,6 +189,27 @@ struct BackupBanner: View {
     }
 }
 
+/// Shown until fingerprint-change protection is on (vaults made before ADR-021).
+struct RelinkBanner: View {
+    @EnvironmentObject var model: AppModel
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Image(systemName: "person.badge.key").foregroundStyle(.blue)
+                Text("Turn on fingerprint-change protection, so a changed \(model.biometryName) asks for your recovery phrase instead of needing a backup.")
+                    .lineLimit(nil)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .font(.callout)
+            Button("Turn On…") { model.sheet = .enableRelink }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+        }
+        .padding(.vertical, 4)
+    }
+}
+
 struct Sidebar: View {
     @EnvironmentObject var model: AppModel
 
@@ -252,6 +274,9 @@ struct ItemList: View {
         List(selection: $model.selection) {
             if model.manifest?.hasUnbackedChanges == true, model.activeCount > 0, model.filter != .trash {
                 Section { BackupBanner() }
+            }
+            if !model.rebindEnabled, model.filter != .trash {
+                Section { RelinkBanner() }
             }
             Section {
                 ForEach(items) { r in

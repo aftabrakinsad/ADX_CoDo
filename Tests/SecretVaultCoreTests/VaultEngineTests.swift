@@ -1,3 +1,4 @@
+import CryptoKit
 import XCTest
 @testable import SecretVaultCore
 
@@ -20,6 +21,7 @@ final class VaultEngineTests: XCTestCase {
     func makeEngine() -> VaultEngine {
         let e = VaultEngine(directory: dir, keyStore: keys)
         e.backupProfile = .testOnlyFast
+        e.rebindProfile = .testOnlyFast
         e.backupOpenOptions = BackupOpenOptions(allowTestProfiles: true)
         e.now = { [unowned self] in self.clock }
         return e
@@ -233,6 +235,131 @@ final class VaultEngineTests: XCTestCase {
         XCTAssertEqual(keys.loadCount, before + 1)
         try engine.restoreFromTrash(a.id)   // restoring isn't a delete: no prompt
         XCTAssertEqual(keys.loadCount, before + 1)
+    }
+
+    // MARK: Fingerprint-change re-link (ADR-021)
+
+    /// Simulates adding a fingerprint: the Keychain item becomes unusable and the enrollment changes.
+    func changeFingerprints() {
+        keys.behaviour = .invalidated
+        keys.biometryState = Data(repeating: 0xBB, count: 32)
+    }
+
+    func testNewVaultsCanBeRelinkedWithThePhraseAfterAFingerprintChange() throws {
+        keys.biometryState = Data(repeating: 0xAA, count: 32)
+        try createAndUnlock()
+        let a = try add("Kept")
+        XCTAssertTrue(engine.rebindEnabled)
+        engine.lock()
+        XCTAssertEqual(engine.rebindStatus(), .available(fingerprintsChanged: false))
+
+        changeFingerprints()
+        assertThrows(try engine.unlock()) { $0 == .keyNotFound }
+        guard case .recoveryRequired = engine.state else { return XCTFail("expected recovery") }
+        XCTAssertEqual(engine.rebindStatus(), .available(fingerprintsChanged: true))
+
+        // Wrong phrase: refused, nothing changes.
+        let wrong = try RecoveryPhrase(parsing: "zoom zoom zoom zoom zoom zoom")
+        assertThrows(try engine.rebindWithPhrase(wrong)) { $0 == .wrongRecoveryPhrase }
+        guard case .recoveryRequired = engine.state else { return XCTFail("still in recovery") }
+
+        // Right phrase: re-linked under a new key generation, then a normal unlock works.
+        let genBefore = try LocalHeader.read(from: engine.vaultURL).keyGeneration
+        keys.behaviour = .succeed
+        try engine.rebindWithPhrase(phrase)
+        XCTAssertEqual(engine.state, .locked)
+        XCTAssertEqual(try LocalHeader.read(from: engine.vaultURL).keyGeneration, genBefore + 1)
+        try engine.unlock()
+        XCTAssertEqual(try engine.record(a.id).title, "Kept", "nothing lost")
+        let types = engine.manifest!.events.map(\.type)
+        XCTAssertTrue(types.contains("fingerprint-change-noticed"))
+        XCTAssertTrue(types.contains("fingerprint-change-confirmed"))
+        XCTAssertEqual(engine.rebindStatus(), .available(fingerprintsChanged: false), "linked to the new enrollment")
+    }
+
+    func testWrongPhrasesAreSlowedDown() throws {
+        try createAndUnlock()
+        engine.lock()
+        changeFingerprints()
+        assertThrows(try engine.unlock()) { $0 == .keyNotFound }
+        let wrong = try RecoveryPhrase(parsing: "zoom zoom zoom zoom zoom zoom")
+        for _ in 0..<RebindThrottle.freeAttempts {
+            assertThrows(try engine.rebindWithPhrase(wrong)) { $0 == .wrongRecoveryPhrase }
+        }
+        // Now even the right phrase has to wait.
+        assertThrows(try engine.rebindWithPhrase(phrase)) { $0 == .tryAgainLater(seconds: 30) }
+        clock += 31_000
+        keys.behaviour = .succeed
+        try engine.rebindWithPhrase(phrase)
+        XCTAssertEqual(engine.state, .locked)
+        XCTAssertEqual(RebindThrottle.delaySeconds(afterFailures: 4), 60)
+        XCTAssertEqual(RebindThrottle.delaySeconds(afterFailures: 50), 3_600)
+    }
+
+    func testKeyRotationKeepsTheRelinkWorking() throws {
+        try createAndUnlock()
+        _ = try add("A")
+        try engine.rotateKey()
+        try engine.rotateKey()
+        engine.lock()
+        changeFingerprints()
+        assertThrows(try engine.unlock()) { $0 == .keyNotFound }
+        keys.behaviour = .succeed
+        try engine.rebindWithPhrase(phrase)   // phrase wrap survived two rotations
+        try engine.unlock()
+        XCTAssertEqual(try engine.search().count, 1)
+    }
+
+    func testOlderVaultsTurnTheRelinkOnWithTheirOwnPhrase() throws {
+        // A vault written before ADR-021 has no re-link section.
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let vid = try VaultID.random()
+        let raw = try SecureRandom.bytes(32)
+        try keys.storeNewKey(raw, vaultID: vid, generation: 1)
+        _ = try LocalVault.create(at: engine.vaultURL, vaultID: vid, key: SymmetricKey(data: raw),
+                                  keyGeneration: 1, phrase: phrase)
+        engine = makeEngine()
+        XCTAssertEqual(engine.rebindStatus(), .unavailable)
+        try engine.unlock()
+        XCTAssertFalse(engine.rebindEnabled)
+        let other = try RecoveryPhrase(parsing: "zoom zoom zoom zoom zoom zoom")
+        assertThrows(try engine.enableRebind(phrase: other)) { $0 == .recoveryPhraseMismatch }
+        try engine.enableRebind(phrase: phrase)
+        XCTAssertTrue(engine.rebindEnabled)
+        XCTAssertTrue(try LocalHeader.read(from: engine.vaultURL).hasRebind)
+        XCTAssertTrue(engine.manifest!.events.map(\.type).contains("fingerprint-recovery-on"))
+        engine.lock()
+        changeFingerprints()
+        assertThrows(try engine.unlock()) { $0 == .keyNotFound }
+        keys.behaviour = .succeed
+        try engine.rebindWithPhrase(phrase)
+        try engine.unlock()
+    }
+
+    func testTamperedRelinkSectionIsAnIntegrityError() throws {
+        try createAndUnlock()
+        engine.lock()
+        var data = try Data(contentsOf: engine.vaultURL)
+        // Flip a byte inside the key wrap (after header 32 + profile 2 + salt 16 + phraseWrap 60 + bioLen 1 + bio).
+        let bioLen = Int(data[32 + 2 + 16 + 60])
+        data[32 + 2 + 16 + 60 + 1 + bioLen + 20] ^= 0x01
+        try data.write(to: engine.vaultURL)
+        assertThrows(try engine.unlock()) { if case .integrityFailure = $0 { return true } else { return false } }
+        // Removing the section (clearing the flag) is caught too: the header is part of every AAD.
+        try createFreshAndClearFlag()
+    }
+
+    private func createFreshAndClearFlag() throws {
+        try? FileManager.default.removeItem(at: dir)
+        keys = InMemoryKeyStore()
+        engine = makeEngine()
+        try createAndUnlock()
+        engine.lock()
+        var data = try Data(contentsOf: engine.vaultURL)
+        data[13] &= ~0x01   // flags low byte
+        try data.write(to: engine.vaultURL)
+        assertThrows(try engine.unlock()) { _ in true }
+        XCTAssertNotEqual(engine.state, .unlocked)
     }
 
     func testSearchCoversMetadataNotSecrets() throws {

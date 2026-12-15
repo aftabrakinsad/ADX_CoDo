@@ -18,6 +18,13 @@ public protocol VaultKeyStore: AnyObject {
     /// Reports whether the item exists, without prompting.
     func presence(vaultID: VaultID, generation: UInt16) -> KeyPresence
     func deleteKey(vaultID: VaultID, generation: UInt16) throws
+    /// A hash of the device's current biometric enrollment, or nil if unknown. Only used to tell
+    /// the user "your fingerprints changed"; it never grants anything.
+    func biometryStateHash() -> Data?
+}
+
+extension VaultKeyStore {
+    public func biometryStateHash() -> Data? { nil }
 }
 
 /// Test double. Can simulate cancellation, failure, lockout and enrollment changes.
@@ -25,6 +32,9 @@ public final class InMemoryKeyStore: VaultKeyStore {
     public enum Behaviour { case succeed, cancel, fail, lockout, invalidated }
     public var behaviour: Behaviour = .succeed
     public private(set) var loadCount = 0
+    /// Simulated enrollment state for tests.
+    public var biometryState: Data?
+    public func biometryStateHash() -> Data? { biometryState }
     private var items: [String: Data] = [:]
 
     public init() {}
