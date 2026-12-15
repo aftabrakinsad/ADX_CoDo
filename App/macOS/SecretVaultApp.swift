@@ -88,18 +88,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 struct WindowHardening: NSViewRepresentable {
     let model: AppModel
 
+    final class Coordinator { var sizedForLaunch = false }
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
     func makeNSView(context: Context) -> NSView {
         let view = NSView()
-        DispatchQueue.main.async { apply(to: view.window) }
+        let coordinator = context.coordinator
+        DispatchQueue.main.async { apply(to: view.window, coordinator) }
         return view
     }
 
     func updateNSView(_ nsView: NSView, context: Context) {
-        apply(to: nsView.window)
+        apply(to: nsView.window, context.coordinator)
     }
 
     @MainActor
-    private func apply(to window: NSWindow?) {
+    private func apply(to window: NSWindow?, _ coordinator: Coordinator) {
         guard let window else { return }
         #if DEBUG
         if let demo = model.demo {
@@ -112,5 +116,19 @@ struct WindowHardening: NSViewRepresentable {
         }
         #endif
         window.sharingType = .none
+        if !coordinator.sizedForLaunch {
+            coordinator.sizedForLaunch = true
+            fillScreen(window)
+        }
+    }
+
+    /// Every launch opens filling the screen (menu bar and Dock stay visible), instead of
+    /// whatever size or full-screen Space macOS remembered from last time.
+    @MainActor
+    private func fillScreen(_ window: NSWindow) {
+        window.isRestorable = false
+        if window.styleMask.contains(.fullScreen) { return }
+        guard let screen = window.screen ?? NSScreen.main else { return }
+        window.setFrame(screen.visibleFrame, display: true, animate: false)
     }
 }
