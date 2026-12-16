@@ -13,7 +13,7 @@ writes the vault key. Results are written to `poc-evidence.json` in the vault fo
 | MAC-P04 Cancel | Read, press **Cancel** | `errSecUserCanceled`; no bytes |
 | MAC-P05 Failure | Read, use a non-enrolled finger until Touch ID gives up | Denied; no bytes |
 | MAC-P06 Password fallback | Observe the prompt; if it offers a password, try it | The Mac password never releases the key |
-| MAC-P07 Enrollment change | **Destructive — see below.** Export a verified backup, add or remove a fingerprint in System Settings, then "check now" | Item inaccessible (`errSecItemNotFound`) |
+| MAC-P07 Enrollment change | **Destructive — see below.** Export a verified backup, add or remove a fingerprint in System Settings, then "check now" | Item inaccessible. On macOS 27.2.1 this is reported as `LAError -1` during the check rather than `errSecItemNotFound`. **Passed 2026-12-15 with the app's re-link flow**, see `evidence/2026-12-15-fingerprint-change/` |
 | MAC-P08 No reuse | Read twice in a row | Both reads prompt |
 | MAC-P09 Restart/logout | Restart or log out, reopen, read | Still prompts; key intact |
 | MAC-P10 Policy | Inspect | `accessible = aku` (WhenUnlockedThisDeviceOnly), not synchronizable, access control present, visible only via the Data Protection Keychain |
