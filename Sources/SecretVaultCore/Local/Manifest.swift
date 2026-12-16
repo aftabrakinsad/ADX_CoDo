@@ -60,10 +60,10 @@ public struct Manifest: Equatable, Sendable {
     public var phraseVerifier: Data              // HMAC-SHA-256(phraseVerifierKey, canonical phrase)
     public var lastExport: ExportMarker?
     public var lastVerifiedDrillAt: Int64?
-    /// Random key for the fingerprint-change re-link section (ADR-021); nil when that's off.
-    public var rebindKey: Data? = nil
     public var settings: VaultSettings
     public var events: [AuditEvent]
+    /// Random key for the fingerprint-change re-link section (ADR-021); nil when that's off.
+    public var rebindKey: Data? = nil
 
     public mutating func log(_ type: String, at: Int64 = Clock.nowMillis()) {
         events.append(AuditEvent(at: at, type: type))
