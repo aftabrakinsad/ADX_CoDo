@@ -25,6 +25,12 @@ struct MainView: View {
                     case .drill: DrillSheet()
                     case .diagnostics: DiagnosticsSheet()
                     case .enableRelink: EnableRelinkSheet()
+                    case .developerTools:
+                        #if os(macOS)
+                        DeveloperToolsSheet()
+                        #else
+                        EmptyView()
+                        #endif
                     }
                 }
                 .modifier(SheetTracking())

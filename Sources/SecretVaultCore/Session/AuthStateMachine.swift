@@ -86,6 +86,7 @@ public enum SensitiveOperation: Equatable, Sendable {
     case edit            // change an existing item (including ticking off a recovery code)
     case delete          // move an item to the Trash
     case viewDiagnostics // open Security Diagnostics (vault location, key generation, history)
+    case developerTools  // open Developer Tools (Touch ID / Keychain self-tests)
 
     /// Reveal and copy may reuse a recent authentication inside the grace window;
     /// everything else — including every edit and every delete — always needs a fresh check.
@@ -95,7 +96,7 @@ public enum SensitiveOperation: Equatable, Sendable {
             guard let last = lastAuthAt, graceSeconds > 0 else { return true }
             let age = now - last
             return age < 0 || age > Int64(graceSeconds) * 1_000
-        case .export, .destructive, .changeSettings, .edit, .delete, .viewDiagnostics:
+        case .export, .destructive, .changeSettings, .edit, .delete, .viewDiagnostics, .developerTools:
             return true
         }
     }

@@ -17,7 +17,7 @@ enum SidebarFilter: Hashable {
 
 enum ActiveSheet: Identifiable {
     case edit(VaultRecord, isNew: Bool)
-    case export, importBackup, settings, drill, diagnostics, enableRelink
+    case export, importBackup, settings, drill, diagnostics, enableRelink, developerTools
 
     var id: String {
         switch self {
@@ -28,6 +28,7 @@ enum ActiveSheet: Identifiable {
         case .drill: return "drill"
         case .diagnostics: return "diagnostics"
         case .enableRelink: return "enable-relink"
+        case .developerTools: return "developer-tools"
         }
     }
 }
@@ -519,6 +520,12 @@ final class AppModel: ObservableObject {
     func openDiagnostics() async {
         guard await run({ try $0.authorize(.viewDiagnostics, reason: "view security diagnostics") }) != nil else { return }
         sheet = .diagnostics
+    }
+
+    /// Developer Tools (self-tests) sit behind their own fresh Touch ID check.
+    func openDeveloperTools() async {
+        guard await run({ try $0.authorize(.developerTools, reason: "open developer tools") }) != nil else { return }
+        sheet = .developerTools
     }
 
     // MARK: Fingerprint-change re-link (ADR-021)

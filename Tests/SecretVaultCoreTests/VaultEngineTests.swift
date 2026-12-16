@@ -228,6 +228,9 @@ final class VaultEngineTests: XCTestCase {
         try engine.authorize(.viewDiagnostics, reason: "test")
         try engine.authorize(.viewDiagnostics, reason: "test")   // no grace window
         XCTAssertEqual(keys.loadCount, before + 2)
+        try engine.authorize(.developerTools, reason: "test")
+        try engine.authorize(.developerTools, reason: "test")
+        XCTAssertEqual(keys.loadCount, before + 4)
         keys.behaviour = .cancel
         assertThrows(try engine.authorize(.viewDiagnostics, reason: "test")) { $0 == .authorizationCancelled }
     }
