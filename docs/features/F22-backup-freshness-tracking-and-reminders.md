@@ -1,6 +1,6 @@
 # F22: Backup freshness tracking and reminders
 
-**Status:** Implemented · automated tests pass on M4 (2026-12-12, [evidence](../testing/evidence/2026-12-12-1237666/README.md)) · Touch ID hardware tests pending
+**Status:** Implemented · 82 automated tests pass (2026-12-15, [evidence](../testing/evidence/2026-12-15-v0.3.4/README.md)) · hardware checks: [Mac acceptance](../testing/mac-poc-acceptance.md)
 
 ## Purpose
 
@@ -14,7 +14,7 @@ Makes it obvious when a lost Mac would mean lost changes.
 
 ## Platforms
 
-macOS.
+macOS 14+, iOS/iPadOS 17+.
 
 ## Data and validation
 

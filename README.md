@@ -7,8 +7,9 @@ opened only with Touch ID or Face ID.
 > **Status (0.3.4):** builds and installs on macOS 27.2; 82 automated tests and the 100k fuzz gate
 > pass; the iPhone/iPad app builds and its layouts are checked in the Simulator; a real Touch ID
 > enrollment change was handled on hardware (see the
-> [evidence](docs/testing/evidence/2026-12-15-fingerprint-change/README.md)). Hardware self-tests
-> MAC-P06 and MAC-P09 are still to be recorded.
+> [evidence](docs/testing/evidence/2026-12-15-fingerprint-change/README.md)). Remaining hardware
+> self-tests and the iPhone/iPad device test are tracked in the
+> [release checklist](docs/guides/release-checklist.md).
 > Don't make it the only copy of critical secrets until the
 > [release checklist](docs/guides/release-checklist.md) is complete.
 
@@ -44,12 +45,12 @@ opened only with Touch ID or Face ID.
 | Path | Contents |
 |---|---|
 | `Sources/SecretVaultCore` | Cryptography, formats (SV-LOCAL-1, SV-BACKUP-1), storage, import/merge, TOTP, recovery phrase, state machine, engine |
-| `Sources/SecretVaultApple` | Touch ID Keychain key store, clipboard, file protection, MAC-P proof-of-concept harness |
+| `Sources/SecretVaultApple` | Biometric Keychain key store (with in-window presentation and enrollment marker), clipboard, file protection, MAC-P self-test harness |
 | `Sources/CArgon2` | Vendored Argon2 reference implementation (PHC, CC0/Apache-2.0) |
 | `App/` | SwiftUI apps (XcodeGen `project.yml`): `Shared/`, `macOS/` (target `SecretVault`), `iOS/` (target `SecretVaultiOS`, iPhone + iPad) |
 | `Tests/` | Unit, known-answer, tamper, fuzz, crash-consistency and interop tests |
 | `tools/reference` | Independent Python implementation of both file formats + fixture generator |
-| `docs/` | Architecture, ADRs, protocols, threat model, test plan, 28 feature specs, guides |
+| `docs/` | Architecture, 23 ADRs, protocols, threat model, test plan and evidence, 29 feature specs, guides |
 | `legacy/electron-backup-codes` | The earlier Electron prototype (unencrypted; superseded) |
 
 ## Quick start
@@ -70,8 +71,8 @@ Full instructions: [docs/guides/building.md](docs/guides/building.md). Using it:
 * [Security architecture](docs/architecture/security-architecture.md) · [Threat model](docs/security/threat-model.md) · [Residual risks](docs/security/residual-risks.md)
 * [State machine](docs/security/state-machine.md) · [Key lifecycle](docs/security/key-lifecycle.md)
 * Protocols: [SV-LOCAL-1](docs/protocol/SV-LOCAL-1.md) · [SV-BACKUP-1](docs/protocol/SV-BACKUP-1.md)
-* [Architecture decision records](docs/adr/README.md) (21)
-* [Feature specifications](docs/features/README.md) (28)
+* [Architecture decision records](docs/adr/README.md) (23)
+* [Feature specifications](docs/features/README.md) (29)
 * [Test plan and traceability](docs/testing/test-plan.md) · [Mac hardware acceptance](docs/testing/mac-poc-acceptance.md) · [Release checklist](docs/guides/release-checklist.md)
 
 ## Third-party material

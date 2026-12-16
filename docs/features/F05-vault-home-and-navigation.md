@@ -1,6 +1,6 @@
 # F05: Vault home and navigation
 
-**Status:** Implemented · automated tests pass on M4 (2026-12-12, [evidence](../testing/evidence/2026-12-12-1237666/README.md)) · Touch ID hardware tests pending
+**Status:** Implemented · 82 automated tests pass (2026-12-15, [evidence](../testing/evidence/2026-12-15-v0.3.4/README.md)) · hardware checks: [Mac acceptance](../testing/mac-poc-acceptance.md)
 
 ## Purpose
 
@@ -8,14 +8,19 @@ Lets the user find any item quickly once unlocked.
 
 ## Behaviour and workflow
 
-- Three-column layout: sidebar (All, six types with counts, tags, Trash, Backup actions, Settings), item list, detail.
+- The layout follows the space available (ADR-022):
+  - Mac, 900 pt and wider: sidebar (All, six types with counts, tags, Trash, Backup actions, Settings), item list, detail.
+  - Mac, 620–900 pt: item list and detail; the sidebar's contents move into a **Vault** menu in the toolbar.
+  - Mac, below 620 pt (down to the 380 × 440 minimum): one column; choosing an item pushes its details with a Back button.
+  - iPhone and iPad: item list and detail (side by side when there's room), with the Vault menu; search sits in the navigation bar.
 - Toolbar: New Item menu (all six types), Lock.
-- Backup reminder banner across the top when changes aren't backed up (F22).
+- Banners at the top of the list: unbacked changes (F22), and "turn on fingerprint-change protection" for vaults made before F29.
 - Vault ▸ Lock Now (⌃⌘L).
+- Opens filling the screen (menu bar and Dock stay visible) on every launch.
 
 ## Platforms
 
-macOS; resizes down to 780×500.
+macOS 14+ (window from 380 × 440 to full screen), iOS/iPadOS 17+ (every iPhone and iPad size, portrait and landscape).
 
 ## Data and validation
 
@@ -35,6 +40,7 @@ Empty states for no items, no matches, empty Trash.
 
 ## Acceptance tests
 
+- Layout review at every breakpoint and device size, sample data only: [evidence](../testing/evidence/2026-12-15-v0.3.4/README.md)
 - Manual UI walkthrough (release checklist).
 
 ## Accessibility and performance
@@ -47,8 +53,10 @@ Single window.
 
 ## Code
 
-`App/SecretVault/MainViews.swift`
+`App/Shared/MainViews.swift`
 
 ## Change history
 
 - 2026-12-12 — first implementation (branch `feature/secret-vault`).
+- 2026-12-13 — iPhone/iPad layout with a Vault menu; floating search bar replaced by a navigation-bar search field.
+- 2026-12-14 — Mac layout switches between one, two and three columns by width; opens filling the screen.

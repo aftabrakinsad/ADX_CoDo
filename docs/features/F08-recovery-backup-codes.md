@@ -1,6 +1,6 @@
 # F08: Recovery / backup codes
 
-**Status:** Implemented · automated tests pass on M4 (2026-12-12, [evidence](../testing/evidence/2026-12-12-1237666/README.md)) · Touch ID hardware tests pending
+**Status:** Implemented · 82 automated tests pass (2026-12-15, [evidence](../testing/evidence/2026-12-15-v0.3.4/README.md)) · hardware checks: [Mac acceptance](../testing/mac-poc-acceptance.md)
 
 ## Purpose
 
@@ -11,10 +11,11 @@ Keeps 2FA recovery codes and tracks which have been used.
 - Paste a whole list (one code per line) with a live count.
 - Each code has a 'used' checkbox; used codes are struck through; list shows 'N of M unused'.
 - Codes are concealed until revealed; individual codes can be copied.
+- Ticking a code as used or unused is an edit: it asks for Touch ID / Face ID every time (ADR-020).
 
 ## Platforms
 
-macOS.
+macOS 14+, iOS/iPadOS 17+.
 
 ## Data and validation
 
@@ -52,3 +53,4 @@ Checkboxes keyboard-toggleable.
 ## Change history
 
 - 2026-12-12 — first implementation (branch `feature/secret-vault`).
+- 2026-12-14 — ticking a code requires a fresh biometric check.

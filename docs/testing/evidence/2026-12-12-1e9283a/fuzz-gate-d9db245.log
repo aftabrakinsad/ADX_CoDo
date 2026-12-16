@@ -1,0 +1,37 @@
+=== Sat 12 Dec 2026 22:06:37 CST step=test
+d9db245 Configurable fuzz counts with stats; Argon2id benchmark test
+Release gate: 100k fuzz + Argon2id benchmark
+Building for debugging...
+[1 / 5]
+Build complete! (0.34 secs.)
+Test Suite 'Selected tests' started at 2026-12-12 21:06:39.604.
+Test Suite 'SecretVaultCoreTests.xctest' started at 2026-12-12 21:06:39.605.
+Test Suite 'BackupFormatTests' started at 2026-12-12 21:06:39.605.
+Test Case '-[SecretVaultCoreTests.BackupFormatTests testMutatedBackupsNeverCrashOrSucceed]' started.
+Test Case '-[SecretVaultCoreTests.BackupFormatTests testMutatedBackupsNeverCrashOrSucceed]' passed (2.184 seconds).
+Test Suite 'BackupFormatTests' passed at 2026-12-12 21:06:41.789.
+	 Executed 1 test, with 0 failures (0 unexpected) in 2.184 (2.184) seconds
+Test Suite 'CBORTests' started at 2026-12-12 21:06:41.789.
+Test Case '-[SecretVaultCoreTests.CBORTests testMutationFuzzNeverCrashes]' started.
+Test Case '-[SecretVaultCoreTests.CBORTests testMutationFuzzNeverCrashes]' passed (1.177 seconds).
+Test Suite 'CBORTests' passed at 2026-12-12 21:06:42.966.
+	 Executed 1 test, with 0 failures (0 unexpected) in 1.177 (1.177) seconds
+Test Suite 'CryptoTests' started at 2026-12-12 21:06:42.966.
+Test Case '-[SecretVaultCoreTests.CryptoTests testArgon2idProductionProfileBenchmark]' started.
+Test Case '-[SecretVaultCoreTests.CryptoTests testArgon2idProductionProfileBenchmark]' passed (0.488 seconds).
+Test Suite 'CryptoTests' passed at 2026-12-12 21:06:43.454.
+	 Executed 1 test, with 0 failures (0 unexpected) in 0.488 (0.488) seconds
+Test Suite 'SecretVaultCoreTests.xctest' passed at 2026-12-12 21:06:43.454.
+	 Executed 3 tests, with 0 failures (0 unexpected) in 3.849 (3.850) seconds
+Test Suite 'Selected tests' passed at 2026-12-12 21:06:43.454.
+	 Executed 3 tests, with 0 failures (0 unexpected) in 3.849 (3.850) seconds
+SV-FUZZ backup iterations=100000 reachedKeyDerivationAndDecryption=16574
+SV-FUZZ cbor iterations=100000 acceptedAsCanonical=6438
+SV-BENCH argon2id-profile1 runs=7 min_ms=68.0 median_ms=68.4 max_ms=75.7
+Test Suite 'Selected tests' started at 2026-12-12 21:06:43.528.
+Test Suite 'SecretVaultAppleTests.xctest' started at 2026-12-12 21:06:43.528.
+Test Suite 'SecretVaultAppleTests.xctest' passed at 2026-12-12 21:06:43.528.
+	 Executed 0 tests, with 0 failures (0 unexpected) in 0.000 (0.000) seconds
+Test Suite 'Selected tests' passed at 2026-12-12 21:06:43.528.
+	 Executed 0 tests, with 0 failures (0 unexpected) in 0.000 (0.001) seconds
+=== EXIT 0 Sat 12 Dec 2026 22:06:43 CST

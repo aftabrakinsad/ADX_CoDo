@@ -1,6 +1,6 @@
 # F16: Automatic locking, idle timeout and privacy shielding
 
-**Status:** Implemented · automated tests pass on M4 (2026-12-12, [evidence](../testing/evidence/2026-12-12-1237666/README.md)) · Touch ID hardware tests pending
+**Status:** Implemented · 82 automated tests pass (2026-12-15, [evidence](../testing/evidence/2026-12-15-v0.3.4/README.md)) · hardware checks: [Mac acceptance](../testing/mac-poc-acceptance.md)
 
 ## Purpose
 
@@ -10,12 +10,14 @@ Keeps secrets off screen when the user isn't actively using the vault.
 
 - Locks when the app is deactivated, hidden, minimised; on screen lock, display/system sleep and user switch; after idle timeout (default 60 s).
 - Ignores deactivation caused by its own Touch ID prompt or Open/Save panel.
+- When the user comes back to a locked vault, the biometric request starts by itself (F03).
+- iPhone/iPad: locks when the app goes to the background and covers its content in the app switcher.
 - Window excluded from screen capture.
 - Lock clears revealed values, selection and our clipboard item.
 
 ## Platforms
 
-macOS.
+macOS 14+, iOS/iPadOS 17+.
 
 ## Data and validation
 
@@ -53,3 +55,4 @@ Residual risks 2, 5.
 ## Change history
 
 - 2026-12-12 — first implementation (branch `feature/secret-vault`).
+- 2026-12-13 — iPhone/iPad locking and app-switcher cover; automatic prompt on return.

@@ -56,3 +56,6 @@ DerivedData/
 
 # This Mac only: build helper, logs, screenshots (see local-dev/README.md on the Mac)
 /local-dev/
+
+# Test evidence logs are part of the record (no secrets; paths and Apple ID masked)
+!docs/testing/evidence/**/*.log

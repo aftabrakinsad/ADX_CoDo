@@ -1,6 +1,6 @@
 # F02: Vault creation and key provisioning
 
-**Status:** Implemented · automated tests pass on M4 (2026-12-12, [evidence](../testing/evidence/2026-12-12-1237666/README.md)) · Touch ID hardware tests pending
+**Status:** Implemented · 82 automated tests pass (2026-12-15, [evidence](../testing/evidence/2026-12-15-v0.3.4/README.md)) · hardware checks: [Mac acceptance](../testing/mac-poc-acceptance.md)
 
 ## Purpose
 
@@ -12,10 +12,11 @@ Creates the encrypted vault file and its Touch ID-bound key.
 - Stores the VRK as Keychain generation 1 (never overwrites an existing item).
 - Writes an empty SV-LOCAL-1 file atomically with a phrase verifier in the manifest.
 - If the file write fails, the new Keychain item is removed.
+- Writes the fingerprint-change re-link section (SV-LOCAL-1 §8, ADR-021): a random re-link key wrapped by a key derived from the recovery phrase (Argon2id, 256 MiB), and the VRK wrapped by the re-link key.
 
 ## Platforms
 
-macOS (Keychain item is device-only).
+macOS, iOS, iPadOS (the Keychain item is device-only).
 
 ## Data and validation
 
@@ -54,3 +55,4 @@ One vault per Mac user account.
 ## Change history
 
 - 2026-12-12 — first implementation (branch `feature/secret-vault`).
+- 2026-12-15 — new vaults include the re-link section (ADR-021).

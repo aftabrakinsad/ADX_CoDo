@@ -1,6 +1,6 @@
 # F19: Fresh-device restoration
 
-**Status:** Implemented · automated tests pass on M4 (2026-12-12, [evidence](../testing/evidence/2026-12-12-1237666/README.md)) · Touch ID hardware tests pending
+**Status:** Implemented · 82 automated tests pass (2026-12-15, [evidence](../testing/evidence/2026-12-15-v0.3.4/README.md)) · hardware checks: [Mac acceptance](../testing/mac-poc-acceptance.md)
 
 ## Purpose
 
@@ -10,10 +10,11 @@ Rebuilds the vault from a backup when the original Mac or key is gone.
 
 - Available from onboarding and from the Recovery/Integrity screens (not while a vault is usable).
 - Creates a new vault ID, VRK and Keychain item; verifies the staged file; renames any old vault file aside; then requires Touch ID unlock.
+- The restored vault gets a fresh re-link section for its phrase, so a later fingerprint change can be confirmed with the phrase (F29).
 
 ## Platforms
 
-macOS.
+macOS 14+, iOS/iPadOS 17+.
 
 ## Data and validation
 
@@ -52,3 +53,4 @@ Restoring an old backup reverts to that point.
 ## Change history
 
 - 2026-12-12 — first implementation (branch `feature/secret-vault`).
+- 2026-12-15 — restored vaults include the re-link section.

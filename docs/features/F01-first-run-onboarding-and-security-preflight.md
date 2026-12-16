@@ -1,6 +1,6 @@
 # F01: First-run onboarding and security preflight
 
-**Status:** Implemented · automated tests pass on M4 (2026-12-12, [evidence](../testing/evidence/2026-12-12-1237666/README.md)) · Touch ID hardware tests pending
+**Status:** Implemented · 82 automated tests pass (2026-12-15, [evidence](../testing/evidence/2026-12-15-v0.3.4/README.md)) · hardware checks: [Mac acceptance](../testing/mac-poc-acceptance.md)
 
 ## Purpose
 
@@ -9,13 +9,13 @@ Gets a new user to a working, recoverable vault, and refuses to start on a Mac t
 ## Behaviour and workflow
 
 - Welcome screen explains what the vault is and what it doesn't do.
-- Preflight shows: Touch ID available and enrolled; app team-signed; no network access.
+- Preflight shows: Touch ID or Face ID available and enrolled; app team-signed; no network access.
 - 'Create a new vault' is disabled unless biometrics are available (strict biometric decision).
 - 'Restore from a backup…' is offered from the first screen.
 
 ## Platforms
 
-macOS 14+ on Apple silicon with Touch ID.
+macOS 14+ on Apple silicon with Touch ID; iPhone and iPad (iOS/iPadOS 17+) with Face ID or Touch ID.
 
 ## Data and validation
 
@@ -48,8 +48,9 @@ Bypassing preflight is not possible from the UI, but preflight is advisory — t
 
 ## Code
 
-`App/SecretVault/OnboardingViews.swift` (`OnboardingView`), `SecretVaultApple/BiometricKeyStore.swift` (`BiometryStatus`)
+`App/Shared/OnboardingViews.swift` (`OnboardingView`), `SecretVaultApple/BiometricKeyStore.swift` (`BiometryStatus`)
 
 ## Change history
 
 - 2026-12-12 — first implementation (branch `feature/secret-vault`).
+- 2026-12-13 — iPhone/iPad app; wording made device-neutral ("this Mac" → this device).

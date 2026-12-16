@@ -1,6 +1,6 @@
 # F21: Encrypted Trash and controlled deletion
 
-**Status:** Implemented · automated tests pass on M4 (2026-12-12, [evidence](../testing/evidence/2026-12-12-1237666/README.md)) · Touch ID hardware tests pending
+**Status:** Implemented · 82 automated tests pass (2026-12-15, [evidence](../testing/evidence/2026-12-15-v0.3.4/README.md)) · hardware checks: [Mac acceptance](../testing/mac-poc-acceptance.md)
 
 ## Purpose
 
@@ -8,14 +8,14 @@ Protects against accidental deletion while still allowing permanent removal.
 
 ## Behaviour and workflow
 
-- Delete moves to Trash (still encrypted, included in backups).
-- Restore from Trash any time within 30 days; list shows days remaining.
-- Permanent delete and Empty Trash require Touch ID.
+- Move to Trash asks for Touch ID / Face ID every time (ADR-020); the item stays encrypted and is included in backups.
+- Restore from Trash any time within 30 days (no prompt: restoring isn't a delete); the list shows days remaining.
+- Permanent delete and Empty Trash require Touch ID / Face ID.
 - Items older than 30 days are purged after unlock.
 
 ## Platforms
 
-macOS.
+macOS 14+, iOS/iPadOS 17+.
 
 ## Data and validation
 
@@ -23,11 +23,11 @@ macOS.
 
 ## Interfaces and trust boundary
 
-`VaultEngine.moveToTrash/restoreFromTrash/purge/emptyTrash/purgeExpiredTrash`.
+`VaultEngine.moveToTrash(_:reason:)` runs its own `.delete` check; `restoreFromTrash`, `purge`, `emptyTrash`, `purgeExpiredTrash`.
 
 ## Security: threats and controls
 
-T14; residual risks 8, 10, 11. (IDs refer to the [threat model](../security/threat-model.md).)
+T14, T19; ADR-020; residual risks 8, 10, 11. (IDs refer to the [threat model](../security/threat-model.md).)
 
 ## Errors, cancellation and recovery
 
@@ -36,6 +36,7 @@ T14; residual risks 8, 10, 11. (IDs refer to the [threat model](../security/thre
 ## Acceptance tests
 
 - `testTrashLifecycleAndExpiry`
+- `testDeletingAlwaysNeedsAFreshBiometricCheck`
 
 ## Accessibility and performance
 
@@ -43,7 +44,7 @@ T14; residual risks 8, 10, 11. (IDs refer to the [threat model](../security/thre
 
 ## Known limitations
 
-Expiry uses the Mac clock.
+Expiry uses the device clock.
 
 ## Code
 
@@ -52,3 +53,4 @@ Expiry uses the Mac clock.
 ## Change history
 
 - 2026-12-12 — first implementation (branch `feature/secret-vault`).
+- 2026-12-14 — moving an item to the Trash needs a fresh biometric check (ADR-020).

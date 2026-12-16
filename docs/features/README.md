@@ -1,6 +1,6 @@
 # Feature specifications
 
-Status legend: see each file. Code paths are relative to the repository root.
+Each file has the same sections: purpose, behaviour, platforms, data, interfaces, threats, errors, acceptance tests, accessibility, limitations, code and change history. Status lines link to dated evidence. Code paths are relative to the repository root unless shortened.
 
 | ID | Feature |
 |---|---|
@@ -32,3 +32,4 @@ Status legend: see each file. Code paths are relative to the repository root.
 | [F26](F26-cross-platform-ui-and-accessibility.md) | Cross-platform UI and accessibility |
 | [F27](F27-format-migration-integrity-handling-and-key-rotation.md) | Format migration, integrity handling and key rotation |
 | [F28](F28-deferred-features-and-scope-limitations.md) | Deferred features and scope limitations |
+| [F29](F29-biometric-enrollment-change-and-re-link.md) | Biometric enrollment change and re-link |

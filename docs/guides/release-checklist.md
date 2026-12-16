@@ -6,18 +6,22 @@ existing backup (ADR decision from planning round 3).
 
 ## Automated
 
-- [x] `swift test` passes on the M4 MacBook Air (74 tests, 2026-12-12)
+- [x] `swift test` passes on the M4 MacBook Air (82 tests, 2026-12-15, version 0.3.4)
 - [x] Fuzz gate (2026-12-12, 100k + 100k, see evidence): `SV_FUZZ_ITERATIONS=100000 swift test --filter testMutatedBackupsNeverCrashOrSucceed`
 - [ ] Interop fixtures regenerated with `tools/reference/make_fixtures.py` still pass
 - [x] Argon2id profile 1 benchmark recorded (median 68.4 ms on the M4)
 
-- [x] Release build passes `scripts/install-release.sh --verify-only` (no get-task-allow, no network entitlements)
+- [x] Release build passes `scripts/install-release.sh --verify-only` (no get-task-allow, no network entitlements; 0.3.4, 2026-12-15)
+- [x] iPhone/iPad app builds for the Simulator (2026-12-15)
+- [x] Layout review with synthetic data: Mac at 380, 720 and 1100 pt; iPhone SE (incl. accessibility XL), iPhone Pro Max, iPad mini, iPad Pro 13-inch
 
-## Hardware (Milestone 1)
+## Hardware (Mac self-tests: Settings ▸ Developer tools…)
 
-- [ ] MAC-P01 … MAC-P06, P08 … P12 pass (`poc-evidence.json`)
-- [ ] MAC-P07 performed with consent after a verified backup, then vault restored
-- [ ] Unlock, reveal, copy, export, import, restore each prompt Touch ID as specified
+- [x] MAC-P01, P04, P05, P06, P08 pass (2026-12-15; P06 owner-reported)
+- [x] MAC-P07: real fingerprint change handled by the re-link flow (2026-12-15, evidence)
+- [ ] MAC-P02, P03, P09, P10, P11, P12 re-run after the self-test fixes in 0.3.3–0.3.4 (P09 after a restart)
+- [ ] Unlock, reveal, copy, edit, Move to Trash, export, import, restore, Diagnostics and Developer Tools each prompt as specified
+- [ ] iPhone or iPad: install on a device; Face ID unlock, re-link after a Face ID change, export and restore
 
 ## Manual platform checks
 
@@ -33,4 +37,4 @@ existing backup (ADR decision from planning round 3).
 
 - [ ] Manual code review of `Sources/SecretVaultCore` and `Sources/SecretVaultApple` (crypto, parsing, key handling) by someone other than the author
 - [ ] Threat model and residual risks re-read and accepted
-- [ ] `docs/features/*` status lines updated with evidence links
+- [x] `docs/features/*` status lines updated with evidence links (2026-12-15)

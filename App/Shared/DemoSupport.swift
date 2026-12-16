@@ -116,7 +116,7 @@ enum DemoData {
         try add("note", .secureNote, "Wi-Fi and router notes",
                 .secureNote(content: "Network: Example-Home-5G\nPassword: synthetic-wifi-pass\n\nRouter admin is at 192.168.1.1. Firmware updated Nov 2026.\nGuest network disabled."))
         for (t, u) in [("Uber", "rider@example.com"), ("Netflix", "family@example.com"), ("Bank of Example", "customer-0042"),
-                       ("University portal", "student@ucalgary.example"), ("Steam", "player.one")] {
+                       ("University portal", "student@university.example"), ("Steam", "player.one")] {
             try add(t, .password, t, .password(username: u, password: "synthetic-\(t.count)", website: ""))
         }
 

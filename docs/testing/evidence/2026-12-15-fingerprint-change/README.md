@@ -1,6 +1,6 @@
 # Fingerprint-change re-link: real-device check (ADR-021, MAC-P07)
 
-**Date:** 2026-12-15. **Device:** MacBook Air (M4), macOS 27.2.1. **Build:** Release 10d2a86, then 0.3.0 (83481e2).
+**Date:** 2026-12-15. **Device:** MacBook Air (M4), macOS 27.2.1. **Build:** Release 562e173, then 0.3.0 (51b7b5f).
 **Done by:** the owner, on their own vault. Claude read the app's `com.rakinsadaftab.secretvault:auth`
 log, which records step names and OSStatus / LAError codes only; there's no vault content in it.
 

@@ -1,6 +1,6 @@
 # F18: Manual encrypted backup export
 
-**Status:** Implemented · automated tests pass on M4 (2026-12-12, [evidence](../testing/evidence/2026-12-12-1237666/README.md)) · Touch ID hardware tests pending
+**Status:** Implemented · 82 automated tests pass (2026-12-15, [evidence](../testing/evidence/2026-12-15-v0.3.4/README.md)) · hardware checks: [Mac acceptance](../testing/mac-poc-acceptance.md)
 
 ## Purpose
 
@@ -14,7 +14,7 @@ Produces a portable backup the user can store elsewhere.
 
 ## Platforms
 
-macOS (sandbox: user-selected file only).
+macOS (sandbox: user-selected file only); iOS/iPadOS through the system file exporter.
 
 ## Data and validation
 
@@ -48,8 +48,9 @@ Progress indicator during key derivation.
 
 ## Code
 
-`App/SecretVault/BackupSheets.swift`, `Backup/BackupFormat.swift`
+`App/Shared/BackupSheets.swift`, `Backup/BackupFormat.swift`
 
 ## Change history
 
 - 2026-12-12 — first implementation (branch `feature/secret-vault`).
+- 2026-12-13 — iPhone/iPad export through the system file exporter.

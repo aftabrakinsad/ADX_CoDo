@@ -3,7 +3,7 @@
 | ADR | Decision | Status |
 |---|---|---|
 | [ADR-001](ADR-001.md) | App shell: SwiftUI (supersedes React Native) | Accepted — revised 2026-12-12 |
-| [ADR-002](ADR-002.md) | Vault root key in the Data Protection Keychain, bound to the current biometric set | Accepted — hardware verification pending (MAC-P01, P07, P10) |
+| [ADR-002](ADR-002.md) | Vault root key in the Data Protection Keychain, bound to the current biometric set | Accepted — MAC-P01 and P07 verified on hardware 2026-12-15; P10 to re-run |
 | [ADR-003](ADR-003.md) | Random 256-bit vault root key | Accepted |
 | [ADR-004](ADR-004.md) | AES-256-GCM with HKDF-SHA-256 key separation | Accepted |
 | [ADR-005](ADR-005.md) | Independently encrypted portable backups | Accepted |
@@ -23,3 +23,5 @@
 | [ADR-019](ADR-019.md) | Single-file vault replaced atomically | Accepted — added during implementation |
 | [ADR-020](ADR-020.md) | Every edit and every delete needs a fresh biometric check | Accepted |
 | [ADR-021](ADR-021.md) | Confirm a fingerprint / Face ID change with the recovery phrase | Accepted |
+| [ADR-022](ADR-022.md) | Layout follows the space available, not the device type | Accepted |
+| [ADR-023](ADR-023.md) | Where and when the biometric request appears | Accepted |
