@@ -25,3 +25,4 @@
 | [ADR-021](ADR-021.md) | Confirm a fingerprint / Face ID change with the recovery phrase | Accepted |
 | [ADR-022](ADR-022.md) | Layout follows the space available, not the device type | Accepted |
 | [ADR-023](ADR-023.md) | Where and when the biometric request appears | Accepted |
+| [ADR-024](ADR-024.md) | Legal notices inside the app, without an acceptance gate | Accepted |

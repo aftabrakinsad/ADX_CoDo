@@ -1,0 +1,38 @@
+=== Tue 15 Dec 2026 19:53:30 CST step=build-app
+39c3715 Docs: privacy and security policies, changelog, About & Legal spec (F30, ADR-024), publishing guide
+⚙️  Writing project...
+Created project at ~/Developer/projects/ADX_CoDo/App/SecretVault.xcodeproj
+Signing with team 3HH99GXYHY, configuration Release
+** BUILD SUCCEEDED **
+xcodebuild exit 0
+../.build/xcode/Build/Products/Release/Secret Vault.app
+--- codesign
+Identifier=com.rakinsadaftab.secretvault
+CodeDirectory v=20500 size=9001 flags=0x10000(runtime) hashes=270+7 location=embedded
+Signature size=4796
+Authority=Apple Development: <Apple ID> (<certificate>)
+Authority=Apple Worldwide Developer Relations Certification Authority
+Authority=Apple Root CA
+TeamIdentifier=3HH99GXYHY
+Runtime Version=27.2.0
+--- entitlements
+{
+  "com.apple.application-identifier" => "3HH99GXYHY.com.rakinsadaftab.secretvault"
+  "com.apple.developer.team-identifier" => "3HH99GXYHY"
+  "com.apple.security.app-sandbox" => true
+  "com.apple.security.files.user-selected.read-write" => true
+  "keychain-access-groups" => [
+    0 => "3HH99GXYHY.com.rakinsadaftab.secretvault"
+  ]
+}
+--- verify
+signature valid
+--- identities
+  1) <identity hash> "Apple Development: <Apple ID> (<certificate>)"
+     1 valid identities found
+--- install-release.sh --verify-only
+Building Release (team 3HH99GXYHY)…
+Verifying…
+  ✓ signature valid, hardened runtime, sandbox, no network, no debugger entitlement
+Verified (not installed): ~/Developer/projects/ADX_CoDo/.build/xcode/Build/Products/Release/Secret Vault.app
+=== EXIT 0 Tue 15 Dec 2026 19:53:44 CST

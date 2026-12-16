@@ -6,12 +6,12 @@ existing backup (ADR decision from planning round 3).
 
 ## Automated
 
-- [x] `swift test` passes on the M4 MacBook Air (82 tests, 2026-12-15, version 0.3.4)
+- [x] `swift test` passes on the M4 MacBook Air (82 tests, 2026-12-15, version 0.4.0)
 - [x] Fuzz gate (2026-12-12, 100k + 100k, see evidence): `SV_FUZZ_ITERATIONS=100000 swift test --filter testMutatedBackupsNeverCrashOrSucceed`
 - [ ] Interop fixtures regenerated with `tools/reference/make_fixtures.py` still pass
 - [x] Argon2id profile 1 benchmark recorded (median 68.4 ms on the M4)
 
-- [x] Release build passes `scripts/install-release.sh --verify-only` (no get-task-allow, no network entitlements; 0.3.4, 2026-12-15)
+- [x] Release build passes `scripts/install-release.sh --verify-only` (no get-task-allow, no network entitlements; 0.4.0, 2026-12-15)
 - [x] iPhone/iPad app builds for the Simulator (2026-12-15)
 - [x] Layout review with synthetic data: Mac at 380, 720 and 1100 pt; iPhone SE (incl. accessibility XL), iPhone Pro Max, iPad mini, iPad Pro 13-inch
 
@@ -38,3 +38,10 @@ existing backup (ADR decision from planning round 3).
 - [ ] Manual code review of `Sources/SecretVaultCore` and `Sources/SecretVaultApple` (crypto, parsing, key handling) by someone other than the author
 - [ ] Threat model and residual risks re-read and accepted
 - [x] `docs/features/*` status lines updated with evidence links (2026-12-15)
+
+## Publishing (each GitHub release)
+
+- [ ] About & Legal and `PRIVACY.md` still accurate (network, storage, logging, clipboard unchanged, ADR-024)
+- [ ] Version and build bumped in `App/project.yml`; `CHANGELOG.md` entry dated
+- [ ] Evidence folder for the release commit committed; links checked
+- [ ] Release created from a tag on `master`, marked pre-release until every box above is ticked ([publishing guide](publishing.md))

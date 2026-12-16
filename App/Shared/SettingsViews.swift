@@ -79,6 +79,13 @@ struct SettingsSheet: View {
                 #endif
 
                 Section {
+                    NavigationLink("About & Legal") { AboutLegalView() }
+                    Text("Version \(AppInfo.version) · privacy, licence and credits.")
+                        .font(.caption).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                } header: { Text("About") }
+
+                Section {
                     Button("Delete this vault…", role: .destructive) { confirmDelete = true }
                     if confirmDelete {
                         Text("This deletes the vault file and its key on this \(Platform.deviceNoun). Backup files you exported are not affected. Type DELETE to confirm.")

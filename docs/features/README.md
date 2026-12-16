@@ -33,3 +33,4 @@ Each file has the same sections: purpose, behaviour, platforms, data, interfaces
 | [F27](F27-format-migration-integrity-handling-and-key-rotation.md) | Format migration, integrity handling and key rotation |
 | [F28](F28-deferred-features-and-scope-limitations.md) | Deferred features and scope limitations |
 | [F29](F29-biometric-enrollment-change-and-re-link.md) | Biometric enrollment change and re-link |
+| [F30](F30-about-privacy-and-legal-notices.md) | About, privacy and legal notices |

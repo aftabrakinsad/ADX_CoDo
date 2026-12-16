@@ -79,6 +79,13 @@ always there too.
 Vaults made before version 0.3 need this turned on once: use the banner in the item list, or
 **Settings ▸ If Touch ID changes ▸ Turn On…** (Touch ID, then your phrase).
 
+## Privacy and legal
+
+**Settings → About & Legal** (or *Privacy, licence and credits* on the first screen) shows the version,
+what the app does with your data (nothing leaves your device), the no-warranty notice, the MIT licence and
+the credits for the software and word list it uses. The full policy is in [PRIVACY.md](../../PRIVACY.md).
+To report a security problem privately, see [SECURITY.md](../../SECURITY.md).
+
 ## If something goes wrong
 
 * **"Recovery required" without the fingerprint screen:** the vault key isn't available on this

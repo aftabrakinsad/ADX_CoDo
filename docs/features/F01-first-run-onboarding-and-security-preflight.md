@@ -54,3 +54,4 @@ Bypassing preflight is not possible from the UI, but preflight is advisory — t
 
 - 2026-12-12 — first implementation (branch `feature/secret-vault`).
 - 2026-12-13 — iPhone/iPad app; wording made device-neutral ("this Mac" → this device).
+- 2026-12-15 — welcome screen links to *Privacy, licence and credits* (F30), readable before a vault exists.

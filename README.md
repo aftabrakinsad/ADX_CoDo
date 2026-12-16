@@ -4,8 +4,8 @@ A personal, offline secrets vault for macOS, iPhone and iPad: passwords, API key
 codes, SSH private keys, secure notes and authenticator (TOTP) seeds, encrypted on your device and
 opened only with Touch ID or Face ID.
 
-> **Status (0.3.4):** builds and installs on macOS 27.2; 82 automated tests and the 100k fuzz gate
-> pass; the iPhone/iPad app builds and its layouts are checked in the Simulator; a real Touch ID
+> **Status (0.4.0, pre-release):** builds and installs on macOS 27.2; all automated tests and the 100k
+> fuzz gate pass; the iPhone/iPad app builds and its layouts are checked in the Simulator; a real Touch ID
 > enrollment change was handled on hardware (see the
 > [evidence](docs/testing/evidence/2026-12-15-fingerprint-change/README.md)). Remaining hardware
 > self-tests and the iPhone/iPad device test are tracked in the
@@ -36,6 +36,8 @@ opened only with Touch ID or Face ID.
 * **Careful handling.** There's an encrypted Trash (30 days), and clipboard copying is off by
   default on the Mac and auto-clears. The vault locks on app switch, sleep and idle, and its window
   is hidden from screen capture (the iPhone/iPad app covers itself in the app switcher).
+* **Nothing collected.** No account, analytics or tracking; the developer receives nothing. See the
+  [privacy policy](PRIVACY.md) and *Settings → About & Legal* in the app.
 * **Any screen size.** On the Mac the layout follows the window: one, two or three columns. iPhone
   and iPad use a list with details beside or after it. Sheets never outgrow their window, and long
   values scroll instead of being cut or hyphenated. Checked down to accessibility text sizes.
@@ -50,7 +52,7 @@ opened only with Touch ID or Face ID.
 | `App/` | SwiftUI apps (XcodeGen `project.yml`): `Shared/`, `macOS/` (target `SecretVault`), `iOS/` (target `SecretVaultiOS`, iPhone + iPad) |
 | `Tests/` | Unit, known-answer, tamper, fuzz, crash-consistency and interop tests |
 | `tools/reference` | Independent Python implementation of both file formats + fixture generator |
-| `docs/` | Architecture, 23 ADRs, protocols, threat model, test plan and evidence, 29 feature specs, guides |
+| `docs/` | Architecture, 24 ADRs, protocols, threat model, test plan and evidence, 30 feature specs, guides |
 | `legacy/electron-backup-codes` | The earlier Electron prototype (unencrypted; superseded) |
 
 ## Quick start
@@ -63,6 +65,9 @@ cd App && SV_TEAM_ID=<your Team ID> xcodegen generate && open SecretVault.xcodep
 
 Install a verified Release build into /Applications: `zsh scripts/install-release.sh <Team ID>`.
 
+Releases are source only for now (see [publishing](docs/guides/publishing.md)): download a release or clone,
+then build with your own Apple ID as above.
+
 Full instructions: [docs/guides/building.md](docs/guides/building.md). Using it:
 [user guide](docs/guides/user-guide.md). If something goes wrong: [recovery runbook](docs/guides/recovery-runbook.md).
 
@@ -71,9 +76,12 @@ Full instructions: [docs/guides/building.md](docs/guides/building.md). Using it:
 * [Security architecture](docs/architecture/security-architecture.md) · [Threat model](docs/security/threat-model.md) · [Residual risks](docs/security/residual-risks.md)
 * [State machine](docs/security/state-machine.md) · [Key lifecycle](docs/security/key-lifecycle.md)
 * Protocols: [SV-LOCAL-1](docs/protocol/SV-LOCAL-1.md) · [SV-BACKUP-1](docs/protocol/SV-BACKUP-1.md)
-* [Architecture decision records](docs/adr/README.md) (23)
-* [Feature specifications](docs/features/README.md) (29)
+* [Architecture decision records](docs/adr/README.md) (24)
+* [Feature specifications](docs/features/README.md) (30)
 * [Test plan and traceability](docs/testing/test-plan.md) · [Mac hardware acceptance](docs/testing/mac-poc-acceptance.md) · [Release checklist](docs/guides/release-checklist.md)
+
+* [Changelog](CHANGELOG.md) · [Privacy policy](PRIVACY.md) · [Security policy](SECURITY.md) ·
+  [Publishing a release](docs/guides/publishing.md)
 
 ## Third-party material
 
@@ -81,6 +89,9 @@ Full instructions: [docs/guides/building.md](docs/guides/building.md). Using it:
   Samuel Neves — CC0 1.0 / Apache 2.0 (`Sources/CArgon2/LICENSE`).
 * EFF Large Wordlist for Passphrases — Electronic Frontier Foundation, CC BY 3.0 US.
 
+Both are credited in the app under *Settings → About & Legal*.
+
 ## License
 
-MIT (see `LICENSE`), except the third-party material above.
+MIT (see `LICENSE`), except the third-party material above. Provided "as is", without warranty: keep your
+recovery phrase and backups safe.

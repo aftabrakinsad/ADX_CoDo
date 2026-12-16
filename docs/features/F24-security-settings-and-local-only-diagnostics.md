@@ -56,3 +56,4 @@ Diagnostics are local only; nothing is sent anywhere.
 
 - 2026-12-12 — first implementation (branch `feature/secret-vault`).
 - 2026-12-15 — Diagnostics behind Touch ID; self-tests moved to Developer Tools (own Touch ID check, Start over, fixes to P02/P07/P09/P10); fingerprint-change setting.
+- 2026-12-15 — Settings gains an About section linking to About & Legal (F30, 0.4.0).
