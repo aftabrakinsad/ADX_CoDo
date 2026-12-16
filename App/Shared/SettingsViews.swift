@@ -21,7 +21,7 @@ struct SettingsSheet: View {
                     AdaptiveStepper(s.revealGraceSeconds == 0 ? "\(model.biometryName) for every reveal or copy"
                                                       : "Reuse \(model.biometryName) for \(s.revealGraceSeconds)s",
                             value: $s.revealGraceSeconds, in: VaultSettings.revealGraceRange, step: 15)
-                    Text("Editing, deleting, export, settings and key rotation always ask for \(model.biometryName).")
+                    Text("Editing, deleting, export, settings, security diagnostics and key rotation always ask for \(model.biometryName).")
                         .font(.caption).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 } header: { Text("Locking") }
@@ -66,7 +66,7 @@ struct SettingsSheet: View {
                 } header: { Text("Keys and recovery") }
 
                 Section {
-                    Button("Security diagnostics…") { model.sheet = .diagnostics }
+                    Button("Security diagnostics…") { Task { await model.openDiagnostics() } }
                 }
 
                 Section {

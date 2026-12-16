@@ -514,6 +514,13 @@ final class AppModel: ObservableObject {
         await run { try $0.recoveryDrill(data, phrase: phrase) }
     }
 
+    /// Security Diagnostics shows where the vault lives, its key generation and history, so
+    /// opening it always asks for Touch ID / Face ID first.
+    func openDiagnostics() async {
+        guard await run({ try $0.authorize(.viewDiagnostics, reason: "view security diagnostics") }) != nil else { return }
+        sheet = .diagnostics
+    }
+
     // MARK: Fingerprint-change re-link (ADR-021)
 
     /// Proves ownership with the recovery phrase after a fingerprint / Face ID change and links

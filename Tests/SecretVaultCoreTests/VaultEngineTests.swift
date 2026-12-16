@@ -222,6 +222,16 @@ final class VaultEngineTests: XCTestCase {
         assertThrows(try engine.save(eb)) { $0 == .authorizationRequired }
     }
 
+    func testDiagnosticsAlwaysNeedAFreshBiometricCheck() throws {
+        try createAndUnlock()
+        let before = keys.loadCount
+        try engine.authorize(.viewDiagnostics, reason: "test")
+        try engine.authorize(.viewDiagnostics, reason: "test")   // no grace window
+        XCTAssertEqual(keys.loadCount, before + 2)
+        keys.behaviour = .cancel
+        assertThrows(try engine.authorize(.viewDiagnostics, reason: "test")) { $0 == .authorizationCancelled }
+    }
+
     func testDeletingAlwaysNeedsAFreshBiometricCheck() throws {
         try createAndUnlock()
         let a = try add("A")
