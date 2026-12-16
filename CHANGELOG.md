@@ -4,7 +4,7 @@ Notable changes to Secret Vault. Versions follow [semantic versioning](https://s
 version starts with 0, any release may change behaviour. Each release has dated test evidence in
 [docs/testing/evidence](docs/testing/evidence/README.md).
 
-## [Unreleased]
+## [0.4.2] - 2026-12-15
 
 ### Added
 - Contribution guide (`CONTRIBUTING.md`), issue forms for bugs and feature requests, and a pull-request
@@ -67,7 +67,8 @@ Covers the 0.3.0 to 0.3.4 development builds.
   independent Python reference implementation.
 - App icon, and a Release install script that verifies the sandbox, hardened runtime and entitlements.
 
-[0.4.1]: https://github.com/aftabrakinsad/secret_vault/compare/v0.4.0...master
+[0.4.2]: https://github.com/aftabrakinsad/secret_vault/releases/tag/v0.4.2
+[0.4.1]: https://github.com/aftabrakinsad/secret_vault/releases/tag/v0.4.1
 [0.4.0]: https://github.com/aftabrakinsad/secret_vault/releases/tag/v0.4.0
 [0.3.4]: https://github.com/aftabrakinsad/secret_vault/commit/634c026
 [0.2.0]: https://github.com/aftabrakinsad/secret_vault/commit/390634e
