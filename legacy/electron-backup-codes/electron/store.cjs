@@ -5,19 +5,42 @@ const { app } = require('electron')
 
 const DATA_FILE = path.join(app.getPath('userData'), 'vault-data.json')
 
+// Reads the data file. A missing file means "no entries yet". A file that
+// exists but cannot be parsed is NOT treated as empty: doing so used to let
+// the next save overwrite (and erase) every stored code. Instead we keep a
+// copy of the unreadable file and refuse to continue.
 function readAll() {
   if (!fs.existsSync(DATA_FILE)) return []
+  const raw = fs.readFileSync(DATA_FILE, 'utf-8')
   try {
-    const raw = fs.readFileSync(DATA_FILE, 'utf-8')
-    return JSON.parse(raw)
-  } catch {
-    return []
+    const parsed = JSON.parse(raw)
+    if (!Array.isArray(parsed)) throw new Error('vault data is not an array')
+    return parsed
+  } catch (error) {
+    const copy = `${DATA_FILE}.unreadable-${Date.now()}`
+    fs.copyFileSync(DATA_FILE, copy)
+    throw new Error(
+      `Vault data file could not be read (${error.message}). ` +
+        `Nothing was changed; a copy was saved to ${copy}.`,
+    )
   }
 }
 
+// Writes atomically: the new content goes to a temporary file in the same
+// directory, is flushed to disk, and then replaces the old file with a single
+// rename. A crash mid-write leaves either the old file or the new one, never
+// a half-written file.
 function writeAll(entries) {
   fs.mkdirSync(path.dirname(DATA_FILE), { recursive: true })
-  fs.writeFileSync(DATA_FILE, JSON.stringify(entries, null, 2), 'utf-8')
+  const tmp = `${DATA_FILE}.tmp-${process.pid}`
+  const fd = fs.openSync(tmp, 'w', 0o600)
+  try {
+    fs.writeFileSync(fd, JSON.stringify(entries, null, 2), 'utf-8')
+    fs.fsyncSync(fd)
+  } finally {
+    fs.closeSync(fd)
+  }
+  fs.renameSync(tmp, DATA_FILE)
 }
 
 function getEntries() {

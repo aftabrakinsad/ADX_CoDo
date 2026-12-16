@@ -1,0 +1,71 @@
+# XcodeGen spec for Secret Vault: one shared SwiftUI codebase, two app targets.
+#
+#   brew install xcodegen
+#   cd App && SV_TEAM_ID=<your 10-character Team ID> xcodegen generate
+#   open SecretVault.xcodeproj
+#
+# Targets: SecretVault (macOS) and SecretVaultiOS (iPhone + iPad).
+# The Team ID is required for the Keychain (Data Protection Keychain on macOS). See docs/guides/building.md.
+name: SecretVault
+options:
+  bundleIdPrefix: com.rakinsadaftab
+  deploymentTarget:
+    macOS: "14.0"
+    iOS: "17.0"
+  createIntermediateGroups: true
+packages:
+  SecretVaultKit:
+    path: ..
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    DEVELOPMENT_TEAM: ${SV_TEAM_ID}
+    MARKETING_VERSION: "0.3.4"
+    CURRENT_PROJECT_VERSION: "7"
+    CODE_SIGN_STYLE: Automatic
+    PRODUCT_BUNDLE_IDENTIFIER: com.rakinsadaftab.secretvault
+    PRODUCT_NAME: Secret Vault
+    GENERATE_INFOPLIST_FILE: NO
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    DEAD_CODE_STRIPPING: YES
+    ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+  configs:
+    Release:
+      # Development signing would otherwise inject get-task-allow (debugger attach) into Release.
+      CODE_SIGN_INJECT_BASE_ENTITLEMENTS: NO
+targets:
+  SecretVault:
+    type: application
+    platform: macOS
+    sources:
+      - path: Shared
+      - path: macOS
+    dependencies:
+      - package: SecretVaultKit
+        product: SecretVaultCore
+      - package: SecretVaultKit
+        product: SecretVaultApple
+    settings:
+      base:
+        MACOSX_DEPLOYMENT_TARGET: "14.0"
+        CODE_SIGN_ENTITLEMENTS: macOS/SecretVault.entitlements
+        ENABLE_HARDENED_RUNTIME: YES
+        INFOPLIST_FILE: macOS/Info.plist
+  SecretVaultiOS:
+    type: application
+    platform: iOS
+    sources:
+      - path: Shared
+      - path: iOS
+    dependencies:
+      - package: SecretVaultKit
+        product: SecretVaultCore
+      - package: SecretVaultKit
+        product: SecretVaultApple
+    settings:
+      base:
+        IPHONEOS_DEPLOYMENT_TARGET: "17.0"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        CODE_SIGN_ENTITLEMENTS: iOS/SecretVault.entitlements
+        INFOPLIST_FILE: iOS/Info.plist
+        SUPPORTS_MACCATALYST: NO

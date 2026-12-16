@@ -1,0 +1,9 @@
+=== Sat 12 Dec 2026 21:38:10 CST step=build-app
+1e9283a Silence concurrency warnings
+⚙️  Writing project...
+Created project at ~/Developer/projects/ADX_CoDo/App/SecretVault.xcodeproj
+No team ID: compile-only build (CODE_SIGNING_ALLOWED=NO)
+** BUILD SUCCEEDED **
+xcodebuild exit 0
+../.build/xcode/Build/Products/Debug/Secret Vault.app
+=== EXIT 0 Sat 12 Dec 2026 21:38:13 CST
