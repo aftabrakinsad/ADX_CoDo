@@ -67,6 +67,8 @@ public final class SecurityProofOfConcept {
         try? enc.encode(ordered).write(to: url, options: .atomic)
     }
 
+    private var biometryURL: URL? { evidenceURL?.deletingLastPathComponent().appendingPathComponent("poc-biometry.txt") }
+
     private var expectedFingerprint: String? {
         guard let url = fingerprintURL else { return nil }
         return try? String(contentsOf: url, encoding: .utf8)
@@ -104,6 +106,7 @@ public final class SecurityProofOfConcept {
             try store.storeNewItem(key, account: Self.account)
             let fp = Bytes.hex(KDF.sha256(key))
             if let url = fingerprintURL { try fp.write(to: url, atomically: true, encoding: .utf8) }
+            if let url = biometryURL, let h = store.biometryStateHash() { try? Bytes.hex(h).write(to: url, atomically: true, encoding: .utf8) }
             var other = try SecureRandom.bytes(32)
             defer { Bytes.wipe(&other) }
             do {
@@ -166,6 +169,11 @@ public final class SecurityProofOfConcept {
 
     /// Run only after the user has deliberately changed Touch ID enrollment.
     public func p07AfterEnrollmentChange() {
+        // Only meaningful if Touch ID actually changed after the test key was made.
+        if let url = biometryURL, let saved = try? String(contentsOf: url, encoding: .utf8),
+           let now = store.biometryStateHash(), saved == Bytes.hex(now) {
+            return record("MAC-P07", .notRun, "Touch ID hasn't changed since the test key was made, so there's nothing to check. (Verified with the real vault on 2026-12-15.)")
+        }
         do {
             var key = try store.loadItem(account: Self.account, reason: "MAC-P07: authenticate after changing fingerprints")
             Bytes.wipe(&key)
@@ -174,6 +182,17 @@ public final class SecurityProofOfConcept {
             record("MAC-P07", .pass, "Item inaccessible after enrollment change (errSecItemNotFound)")
         } catch {
             record("MAC-P07", .manual, "Read failed with: \(error.localizedDescription). Confirm the enrollment was changed, then retry.")
+        }
+    }
+
+    /// MAC-P06 helper: shows a real prompt so the user can look for a password option.
+    public func p06ShowPrompt() {
+        do {
+            var key = try store.loadItem(account: Self.account, reason: "MAC-P06: look for a password option. If there is one, try your Mac password.")
+            Bytes.wipe(&key)
+            Self.log.notice("poc: MAC-P06 prompt — key released")
+        } catch {
+            Self.log.notice("poc: MAC-P06 prompt — not released (\(error.localizedDescription, privacy: .public))")
         }
     }
 
@@ -194,7 +213,10 @@ public final class SecurityProofOfConcept {
         do {
             var key = try store.loadItem(account: Self.account, reason: "MAC-P09: read after restart/logout")
             defer { Bytes.wipe(&key) }
-            let ok = Bytes.hex(KDF.sha256(key)) == expectedFingerprint
+            guard let expected = expectedFingerprint else {
+                return record("MAC-P09", .manual, "No test key from this run to compare. Press \"Start over\", run P02, restart, then run P09.")
+            }
+            let ok = Bytes.hex(KDF.sha256(key)) == expected
             record("MAC-P09", ok ? .pass : .fail, ok ? "Touch ID still required and key intact (meaningful only after a restart or log out)" : "Key mismatch after restart")
         } catch {
             record("MAC-P09", .fail, error.localizedDescription)
@@ -238,8 +260,11 @@ public final class SecurityProofOfConcept {
 
     /// Deletes the test key, its fingerprint and all saved results, for a clean run.
     public func startOver() {
-        _ = try? store.deleteAllItemsInService()
+        do { _ = try store.deleteAllItemsInService() } catch {
+            Self.log.notice("poc: start over could not delete the test key — \(error.localizedDescription, privacy: .public)")
+        }
         if let url = fingerprintURL { try? FileManager.default.removeItem(at: url) }
+        if let url = biometryURL { try? FileManager.default.removeItem(at: url) }
         results.removeAll()
         if let url = evidenceURL { try? FileManager.default.removeItem(at: url) }
         Self.log.notice("poc: start over — test key and results cleared")

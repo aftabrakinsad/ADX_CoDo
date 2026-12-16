@@ -54,8 +54,13 @@ struct DeveloperToolsSheet: View {
             pocRow("MAC-P05", "Read with a wrong finger") { $0.p05Failure() }
             VStack(alignment: .leading, spacing: 8) {
                 resultRow("MAC-P06")
+                Text("Press Show prompt and look at the Touch ID request. If it has a \"Use Password…\" option, try your Mac password. Then tick only what actually happened.")
+                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                Button("Show prompt") { runPoC { $0.p06ShowPrompt() } }.disabled(model.busy)
                 Toggle("The prompt offered a password option", isOn: $p06Shown)
+                    .onChange(of: p06Shown) { _, shown in if !shown { p06Released = false } }
                 Toggle("Entering the Mac password released the key", isOn: $p06Released)
+                    .disabled(!p06Shown)
                 Button("Record MAC-P06") { poc?.p06PasswordFallback(observedPasswordOption: p06Shown, passwordReleasedKey: p06Released); reload() }
             }
             VStack(alignment: .leading, spacing: 8) {

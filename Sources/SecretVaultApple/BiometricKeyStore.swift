@@ -227,9 +227,10 @@ public final class BiometricKeyStore: VaultKeyStore {
         context.interactionNotAllowed = true
         query[kSecUseAuthenticationContext as String] = context
         var result: CFTypeRef?
-        let status = SecItemCopyMatching(query as CFDictionary, &result)
+        // Counting is best-effort: Touch ID-protected items may answer "interaction not allowed"
+        // here. That must not stop the delete below (it used to, so "Start over" kept the key).
+        _ = SecItemCopyMatching(query as CFDictionary, &result)
         let count = (result as? [[String: Any]])?.count ?? 0
-        guard status == errSecSuccess || status == errSecItemNotFound else { throw Self.map(status) }
         let del = SecItemDelete([
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
