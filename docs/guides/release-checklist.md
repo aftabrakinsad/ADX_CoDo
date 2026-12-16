@@ -38,3 +38,10 @@ existing backup (ADR decision from planning round 3).
 - [ ] Manual code review of `Sources/SecretVaultCore` and `Sources/SecretVaultApple` (crypto, parsing, key handling) by someone other than the author
 - [ ] Threat model and residual risks re-read and accepted
 - [x] `docs/features/*` status lines updated with evidence links (2026-12-15)
+
+## Publishing (each GitHub release)
+
+- [ ] About & Legal and `PRIVACY.md` still accurate (network, storage, logging, clipboard unchanged, ADR-024)
+- [ ] Version and build bumped in `App/project.yml`; `CHANGELOG.md` entry dated
+- [ ] Evidence folder for the release commit committed; links checked
+- [ ] Release created from a tag on `master`, marked pre-release until every box above is ticked ([publishing guide](publishing.md))

@@ -63,6 +63,7 @@ DEBUG-only demo mode (ADR-022). Record results in `docs/testing/evidence/`.
 | PLATFORM-05 | Byte-exact round trip | `testByteExactRoundTrip`, `testPreservesUnusualText`, fixture checks | pass (2026-12-12) |
 | PLATFORM-06 | No overlap or truncation at any supported size | Screenshot review with synthetic data: Mac 380/720/1100 pt, iPhone SE (incl. accessibility XL), iPhone Pro Max, iPad mini, iPad Pro 13-inch | pass (2026-12-15) |
 | PLATFORM-07 | No vault content in system logs | Generic biometric reasons (ADR-023); log review during the hardware session | pass (2026-12-15) |
+| PLATFORM-08 | Legal and privacy notices shown in the app, readable before a vault exists, without network access | Demo screens `about` (380 and 720 pt), `settings` and `onboarding` at 380 pt; iOS build; entitlement check (F30, ADR-024) | see 0.4.0 evidence |
 
 ## Additional evidence
 
