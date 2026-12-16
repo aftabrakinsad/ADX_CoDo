@@ -39,9 +39,14 @@ struct DeveloperToolsSheet: View {
 
     @ViewBuilder private var pocSection: some View {
         Section {
-            Text("These tests use a separate synthetic key, never your vault key. Run them in order. Results are saved to poc-evidence.json in the vault folder (no key material).")
+            Text("These tests use a separate synthetic key, never your vault key. Press Start over, then run them in order. Results are saved to poc-evidence.json in the vault folder (no key material).")
                 .font(.caption).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
+            Text("P05 needs a finger that is NOT enrolled in Touch ID (or a knuckle). P07 is destructive and P09 only means something after a restart or log out.")
+                .font(.caption).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            Button("Start over") { runPoC { $0.startOver() } }
+                .disabled(model.busy)
             pocRow("MAC-P01", "Run preflight") { $0.p01Preflight() }
             pocRow("MAC-P02", "Create test key") { $0.p02Create() }
             pocRow("MAC-P03", "Read with Touch ID") { $0.p03AuthorisedRead() }

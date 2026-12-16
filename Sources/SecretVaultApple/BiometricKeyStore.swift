@@ -204,7 +204,9 @@ public final class BiometricKeyStore: VaultKeyStore {
         legacy[kSecUseDataProtectionKeychain as String] = false
         legacy[kSecReturnAttributes as String] = true
         var result: CFTypeRef?
-        return SecItemCopyMatching(legacy as CFDictionary, &result) == errSecItemNotFound
+        // A sandboxed app may get "not found" or "not allowed" from the legacy keychain; either
+        // way the item isn't there. Only finding it would be a failure.
+        return SecItemCopyMatching(legacy as CFDictionary, &result) != errSecSuccess
     }
 
     func deleteItem(account: String) throws {

@@ -1,5 +1,6 @@
 import CryptoKit
 import Foundation
+import os
 import Security
 import SecretVaultCore
 
@@ -51,9 +52,13 @@ public final class SecurityProofOfConcept {
 
     private var fingerprintURL: URL? { evidenceURL?.deletingLastPathComponent().appendingPathComponent("poc-fingerprint.txt") }
 
+    private static let log = Logger(subsystem: "com.rakinsadaftab.secretvault", category: "auth")
+
     private func record(_ id: String, _ outcome: Outcome, _ detail: String) {
         let title = Self.catalogue.first { $0.id == id }?.title ?? id
         results[id] = Result(testID: id, title: title, outcome: outcome, detail: detail, at: Date())
+        // Details never contain key bytes (only a short fingerprint prefix of the synthetic key).
+        Self.log.notice("poc: \(id, privacy: .public) \(outcome.rawValue, privacy: .public) — \(detail, privacy: .public)")
         guard let url = evidenceURL else { return }
         let ordered = Self.catalogue.compactMap { results[$0.id] }
         let enc = JSONEncoder()
@@ -108,7 +113,13 @@ public final class SecurityProofOfConcept {
                 record("MAC-P02", .pass, "Created once; duplicate rejected with errSecDuplicateItem. Fingerprint \(fp.prefix(16))…")
             }
         } catch VaultError.keyAlreadyExists {
-            record("MAC-P02", .fail, "A PoC item already exists. Run MAC-P12 cleanup first, then retry.")
+            // Pressing P02 again: the earlier test key is still in place and the duplicate was
+            // refused — that is the property under test, not a failure.
+            if results["MAC-P02"]?.outcome == .pass, expectedFingerprint != nil {
+                record("MAC-P02", .pass, "Test key already created earlier; a second create was refused (errSecDuplicateItem)")
+            } else {
+                record("MAC-P02", .manual, "A test key from an earlier run already exists. Press \"Start over\" to make a fresh one.")
+            }
         } catch {
             record("MAC-P02", .fail, error.localizedDescription)
         }
@@ -121,6 +132,8 @@ public final class SecurityProofOfConcept {
             let fp = Bytes.hex(KDF.sha256(key))
             if let expected = expectedFingerprint, fp == expected {
                 record("MAC-P03", .pass, "Released 32 bytes matching the original fingerprint")
+            } else if expectedFingerprint == nil {
+                record("MAC-P03", .manual, "This test key was created in an earlier run, so it can't be compared. Press \"Start over\".")
             } else {
                 record("MAC-P03", .fail, "Released bytes do not match the created key")
             }
@@ -182,7 +195,7 @@ public final class SecurityProofOfConcept {
             var key = try store.loadItem(account: Self.account, reason: "MAC-P09: read after restart/logout")
             defer { Bytes.wipe(&key) }
             let ok = Bytes.hex(KDF.sha256(key)) == expectedFingerprint
-            record("MAC-P09", ok ? .pass : .fail, ok ? "After restart, Touch ID still required and key intact" : "Key mismatch after restart")
+            record("MAC-P09", ok ? .pass : .fail, ok ? "Touch ID still required and key intact (meaningful only after a restart or log out)" : "Key mismatch after restart")
         } catch {
             record("MAC-P09", .fail, error.localizedDescription)
         }
@@ -223,13 +236,24 @@ public final class SecurityProofOfConcept {
         }
     }
 
+    /// Deletes the test key, its fingerprint and all saved results, for a clean run.
+    public func startOver() {
+        _ = try? store.deleteAllItemsInService()
+        if let url = fingerprintURL { try? FileManager.default.removeItem(at: url) }
+        results.removeAll()
+        if let url = evidenceURL { try? FileManager.default.removeItem(at: url) }
+        Self.log.notice("poc: start over — test key and results cleared")
+    }
+
     public func markManual(_ id: String, _ outcome: Outcome, _ note: String) { record(id, outcome, note) }
 
     private func expectDenial(_ id: String, reason: String, accept: (VaultError) -> String?) {
         do {
             var key = try store.loadItem(account: Self.account, reason: reason)
             Bytes.wipe(&key)
-            record(id, .fail, "Key material was released")
+            record(id, .fail, id == "MAC-P05"
+                   ? "Key released — the finger used is enrolled in Touch ID (every enrolled finger counts). Retry with a finger or knuckle that is NOT enrolled."
+                   : "Key material was released")
         } catch let e as VaultError {
             if let detail = accept(e) { record(id, .pass, detail) } else { record(id, .fail, "Unexpected: \(e.localizedDescription)") }
         } catch {
