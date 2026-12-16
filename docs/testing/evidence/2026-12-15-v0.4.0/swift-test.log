@@ -1,0 +1,229 @@
+=== Tue 15 Dec 2026 19:53:08 CST step=test
+39c3715 Docs: privacy and security policies, changelog, About & Legal spec (F30, ADR-024), publishing guide
+Building for debugging...
+[1 / 5]
+Build complete! (1.81 secs.)
+Test Suite 'All tests' started at 2026-12-15 18:53:11.506.
+Test Suite 'SecretVaultCoreTests.xctest' started at 2026-12-15 18:53:11.507.
+Test Suite 'BackupFormatTests' started at 2026-12-15 18:53:11.507.
+Test Case '-[SecretVaultCoreTests.BackupFormatTests testDuplicateRecordIDsRejected]' started.
+Test Case '-[SecretVaultCoreTests.BackupFormatTests testDuplicateRecordIDsRejected]' passed (0.002 seconds).
+Test Case '-[SecretVaultCoreTests.BackupFormatTests testMutatedBackupsNeverCrashOrSucceed]' started.
+Test Case '-[SecretVaultCoreTests.BackupFormatTests testMutatedBackupsNeverCrashOrSucceed]' passed (0.068 seconds).
+Test Case '-[SecretVaultCoreTests.BackupFormatTests testPhraseInputIsCaseAndSpacingInsensitive]' started.
+Test Case '-[SecretVaultCoreTests.BackupFormatTests testPhraseInputIsCaseAndSpacingInsensitive]' passed (0.000 seconds).
+Test Case '-[SecretVaultCoreTests.BackupFormatTests testPreflightRejectsBeforeKeyDerivation]' started.
+Test Case '-[SecretVaultCoreTests.BackupFormatTests testPreflightRejectsBeforeKeyDerivation]' passed (0.075 seconds).
+Test Case '-[SecretVaultCoreTests.BackupFormatTests testRoundTrip]' started.
+Test Case '-[SecretVaultCoreTests.BackupFormatTests testRoundTrip]' passed (0.000 seconds).
+Test Case '-[SecretVaultCoreTests.BackupFormatTests testTestProfileRejectedByDefault]' started.
+Test Case '-[SecretVaultCoreTests.BackupFormatTests testTestProfileRejectedByDefault]' passed (0.000 seconds).
+Test Case '-[SecretVaultCoreTests.BackupFormatTests testWrongPhraseAndTampering]' started.
+Test Case '-[SecretVaultCoreTests.BackupFormatTests testWrongPhraseAndTampering]' passed (0.062 seconds).
+Test Suite 'BackupFormatTests' passed at 2026-12-15 18:53:11.716.
+	 Executed 7 tests, with 0 failures (0 unexpected) in 0.209 (0.209) seconds
+Test Suite 'CBORTests' started at 2026-12-15 18:53:11.716.
+Test Case '-[SecretVaultCoreTests.CBORTests testDepthLimit]' started.
+Test Case '-[SecretVaultCoreTests.CBORTests testDepthLimit]' passed (0.000 seconds).
+Test Case '-[SecretVaultCoreTests.CBORTests testMutationFuzzNeverCrashes]' started.
+Test Case '-[SecretVaultCoreTests.CBORTests testMutationFuzzNeverCrashes]' passed (0.252 seconds).
+Test Case '-[SecretVaultCoreTests.CBORTests testPreservesUnusualText]' started.
+Test Case '-[SecretVaultCoreTests.CBORTests testPreservesUnusualText]' passed (0.000 seconds).
+Test Case '-[SecretVaultCoreTests.CBORTests testRejectsNonCanonicalAndUnsupportedEncodings]' started.
+Test Case '-[SecretVaultCoreTests.CBORTests testRejectsNonCanonicalAndUnsupportedEncodings]' passed (0.000 seconds).
+Test Case '-[SecretVaultCoreTests.CBORTests testRoundTripAndDeterminism]' started.
+Test Case '-[SecretVaultCoreTests.CBORTests testRoundTripAndDeterminism]' passed (0.000 seconds).
+Test Suite 'CBORTests' passed at 2026-12-15 18:53:11.969.
+	 Executed 5 tests, with 0 failures (0 unexpected) in 0.253 (0.253) seconds
+Test Suite 'CryptoTests' started at 2026-12-15 18:53:11.969.
+Test Case '-[SecretVaultCoreTests.CryptoTests testAEADRejectsEverySingleBitFlip]' started.
+Test Case '-[SecretVaultCoreTests.CryptoTests testAEADRejectsEverySingleBitFlip]' passed (0.001 seconds).
+Test Case '-[SecretVaultCoreTests.CryptoTests testAESGCMKnownAnswer]' started.
+Test Case '-[SecretVaultCoreTests.CryptoTests testAESGCMKnownAnswer]' passed (0.001 seconds).
+Test Case '-[SecretVaultCoreTests.CryptoTests testArgon2idProductionProfileBenchmark]' started.
+Test Case '-[SecretVaultCoreTests.CryptoTests testArgon2idProductionProfileBenchmark]' passed (0.494 seconds).
+Test Case '-[SecretVaultCoreTests.CryptoTests testArgon2idProductionProfileMatchesReference]' started.
+Test Case '-[SecretVaultCoreTests.CryptoTests testArgon2idProductionProfileMatchesReference]' passed (0.084 seconds).
+Test Case '-[SecretVaultCoreTests.CryptoTests testArgon2idRFC9106Vector]' started.
+Test Case '-[SecretVaultCoreTests.CryptoTests testArgon2idRFC9106Vector]' passed (0.000 seconds).
+Test Case '-[SecretVaultCoreTests.CryptoTests testArgon2RejectsUnsafeParameters]' started.
+Test Case '-[SecretVaultCoreTests.CryptoTests testArgon2RejectsUnsafeParameters]' passed (0.000 seconds).
+Test Case '-[SecretVaultCoreTests.CryptoTests testConstantTimeEqual]' started.
+Test Case '-[SecretVaultCoreTests.CryptoTests testConstantTimeEqual]' passed (0.000 seconds).
+Test Case '-[SecretVaultCoreTests.CryptoTests testFreshNoncePerEncryption]' started.
+Test Case '-[SecretVaultCoreTests.CryptoTests testFreshNoncePerEncryption]' passed (0.003 seconds).
+Test Case '-[SecretVaultCoreTests.CryptoTests testHKDFKnownAnswer]' started.
+Test Case '-[SecretVaultCoreTests.CryptoTests testHKDFKnownAnswer]' passed (0.000 seconds).
+Test Case '-[SecretVaultCoreTests.CryptoTests testUniformSamplingStaysInRange]' started.
+Test Case '-[SecretVaultCoreTests.CryptoTests testUniformSamplingStaysInRange]' passed (0.002 seconds).
+Test Suite 'CryptoTests' passed at 2026-12-15 18:53:12.554.
+	 Executed 10 tests, with 0 failures (0 unexpected) in 0.585 (0.585) seconds
+Test Suite 'FixtureInteropTests' started at 2026-12-15 18:53:12.554.
+Test Case '-[SecretVaultCoreTests.FixtureInteropTests testOpensReferenceBackupWithProductionProfile]' started.
+Test Case '-[SecretVaultCoreTests.FixtureInteropTests testOpensReferenceBackupWithProductionProfile]' passed (0.085 seconds).
+Test Case '-[SecretVaultCoreTests.FixtureInteropTests testOpensReferenceBackupWithTestProfile]' started.
+Test Case '-[SecretVaultCoreTests.FixtureInteropTests testOpensReferenceBackupWithTestProfile]' passed (0.001 seconds).
+Test Case '-[SecretVaultCoreTests.FixtureInteropTests testOpensReferenceLocalVault]' started.
+Test Case '-[SecretVaultCoreTests.FixtureInteropTests testOpensReferenceLocalVault]' passed (0.003 seconds).
+Test Suite 'FixtureInteropTests' passed at 2026-12-15 18:53:12.643.
+	 Executed 3 tests, with 0 failures (0 unexpected) in 0.089 (0.089) seconds
+Test Suite 'ImportPlannerTests' started at 2026-12-15 18:53:12.644.
+Test Case '-[SecretVaultCoreTests.ImportPlannerTests testPlanStatusesAndResolutions]' started.
+Test Case '-[SecretVaultCoreTests.ImportPlannerTests testPlanStatusesAndResolutions]' passed (0.000 seconds).
+Test Case '-[SecretVaultCoreTests.ImportPlannerTests testUnicodeNormalisationDifferenceIsAConflictNotIdentical]' started.
+Test Case '-[SecretVaultCoreTests.ImportPlannerTests testUnicodeNormalisationDifferenceIsAConflictNotIdentical]' passed (0.000 seconds).
+Test Suite 'ImportPlannerTests' passed at 2026-12-15 18:53:12.644.
+	 Executed 2 tests, with 0 failures (0 unexpected) in 0.000 (0.001) seconds
+Test Suite 'LocalVaultTests' started at 2026-12-15 18:53:12.644.
+Test Case '-[SecretVaultCoreTests.LocalVaultTests testCrashConsistencyAtEveryWriteStep]' started.
+Test Case '-[SecretVaultCoreTests.LocalVaultTests testCrashConsistencyAtEveryWriteStep]' passed (0.006 seconds).
+Test Case '-[SecretVaultCoreTests.LocalVaultTests testCreateCommitReopen]' started.
+Test Case '-[SecretVaultCoreTests.LocalVaultTests testCreateCommitReopen]' passed (0.001 seconds).
+Test Case '-[SecretVaultCoreTests.LocalVaultTests testEveryByteTamperIsDetected]' started.
+Test Case '-[SecretVaultCoreTests.LocalVaultTests testEveryByteTamperIsDetected]' passed (0.037 seconds).
+Test Case '-[SecretVaultCoreTests.LocalVaultTests testFilePermissionsAreOwnerOnly]' started.
+Test Case '-[SecretVaultCoreTests.LocalVaultTests testFilePermissionsAreOwnerOnly]' passed (0.001 seconds).
+Test Case '-[SecretVaultCoreTests.LocalVaultTests testKeyRotationReencryptsEverything]' started.
+Test Case '-[SecretVaultCoreTests.LocalVaultTests testKeyRotationReencryptsEverything]' passed (0.002 seconds).
+Test Case '-[SecretVaultCoreTests.LocalVaultTests testNewerFormatRejectedWithoutModification]' started.
+Test Case '-[SecretVaultCoreTests.LocalVaultTests testNewerFormatRejectedWithoutModification]' passed (0.001 seconds).
+Test Case '-[SecretVaultCoreTests.LocalVaultTests testNoPlaintextOnDisk]' started.
+Test Case '-[SecretVaultCoreTests.LocalVaultTests testNoPlaintextOnDisk]' passed (0.001 seconds).
+Test Case '-[SecretVaultCoreTests.LocalVaultTests testRecordSubstitutionAndRemovalDetected]' started.
+Test Case '-[SecretVaultCoreTests.LocalVaultTests testRecordSubstitutionAndRemovalDetected]' passed (0.001 seconds).
+Test Case '-[SecretVaultCoreTests.LocalVaultTests testSettingsChangeDoesNotBumpContentRevision]' started.
+Test Case '-[SecretVaultCoreTests.LocalVaultTests testSettingsChangeDoesNotBumpContentRevision]' passed (0.001 seconds).
+Test Case '-[SecretVaultCoreTests.LocalVaultTests testWrongKeyFailsClosed]' started.
+Test Case '-[SecretVaultCoreTests.LocalVaultTests testWrongKeyFailsClosed]' passed (0.001 seconds).
+Test Suite 'LocalVaultTests' passed at 2026-12-15 18:53:12.695.
+	 Executed 10 tests, with 0 failures (0 unexpected) in 0.051 (0.051) seconds
+Test Suite 'RecordTests' started at 2026-12-15 18:53:12.695.
+Test Case '-[SecretVaultCoreTests.RecordTests testByteExactRoundTrip]' started.
+Test Case '-[SecretVaultCoreTests.RecordTests testByteExactRoundTrip]' passed (0.000 seconds).
+Test Case '-[SecretVaultCoreTests.RecordTests testEveryKindRoundTrips]' started.
+Test Case '-[SecretVaultCoreTests.RecordTests testEveryKindRoundTrips]' passed (0.000 seconds).
+Test Case '-[SecretVaultCoreTests.RecordTests testUnknownFieldsAndVersionsRejected]' started.
+Test Case '-[SecretVaultCoreTests.RecordTests testUnknownFieldsAndVersionsRejected]' passed (0.000 seconds).
+Test Case '-[SecretVaultCoreTests.RecordTests testUnusualValuesProduceWarningsNotErrors]' started.
+Test Case '-[SecretVaultCoreTests.RecordTests testUnusualValuesProduceWarningsNotErrors]' passed (0.000 seconds).
+Test Case '-[SecretVaultCoreTests.RecordTests testValidationRejectsInvalidRecords]' started.
+Test Case '-[SecretVaultCoreTests.RecordTests testValidationRejectsInvalidRecords]' passed (0.001 seconds).
+Test Suite 'RecordTests' passed at 2026-12-15 18:53:12.697.
+	 Executed 5 tests, with 0 failures (0 unexpected) in 0.001 (0.002) seconds
+Test Suite 'RecoveryPhraseTests' started at 2026-12-15 18:53:12.697.
+Test Case '-[SecretVaultCoreTests.RecoveryPhraseTests testGenerationAndParsing]' started.
+Test Case '-[SecretVaultCoreTests.RecoveryPhraseTests testGenerationAndParsing]' passed (0.002 seconds).
+Test Case '-[SecretVaultCoreTests.RecoveryPhraseTests testWordlistIntegrity]' started.
+Test Case '-[SecretVaultCoreTests.RecoveryPhraseTests testWordlistIntegrity]' passed (0.000 seconds).
+Test Suite 'RecoveryPhraseTests' passed at 2026-12-15 18:53:12.699.
+	 Executed 2 tests, with 0 failures (0 unexpected) in 0.002 (0.002) seconds
+Test Suite 'StateMachineAndPolicyTests' started at 2026-12-15 18:53:12.699.
+Test Case '-[SecretVaultCoreTests.StateMachineAndPolicyTests testCancellationNeverEscalates]' started.
+Test Case '-[SecretVaultCoreTests.StateMachineAndPolicyTests testCancellationNeverEscalates]' passed (0.000 seconds).
+Test Case '-[SecretVaultCoreTests.StateMachineAndPolicyTests testLockTriggers]' started.
+Test Case '-[SecretVaultCoreTests.StateMachineAndPolicyTests testLockTriggers]' passed (0.000 seconds).
+Test Case '-[SecretVaultCoreTests.StateMachineAndPolicyTests testOnlyOneRouteToUnlocked]' started.
+Test Case '-[SecretVaultCoreTests.StateMachineAndPolicyTests testOnlyOneRouteToUnlocked]' passed (0.000 seconds).
+Test Case '-[SecretVaultCoreTests.StateMachineAndPolicyTests testReauthPolicy]' started.
+Test Case '-[SecretVaultCoreTests.StateMachineAndPolicyTests testReauthPolicy]' passed (0.000 seconds).
+Test Suite 'StateMachineAndPolicyTests' passed at 2026-12-15 18:53:12.699.
+	 Executed 4 tests, with 0 failures (0 unexpected) in 0.000 (0.000) seconds
+Test Suite 'TOTPTests' started at 2026-12-15 18:53:12.699.
+Test Case '-[SecretVaultCoreTests.TOTPTests testBase32]' started.
+Test Case '-[SecretVaultCoreTests.TOTPTests testBase32]' passed (0.000 seconds).
+Test Case '-[SecretVaultCoreTests.TOTPTests testOTPAuthURI]' started.
+Test Case '-[SecretVaultCoreTests.TOTPTests testOTPAuthURI]' passed (0.000 seconds).
+Test Case '-[SecretVaultCoreTests.TOTPTests testPeriodBoundaryAndLeadingZeros]' started.
+Test Case '-[SecretVaultCoreTests.TOTPTests testPeriodBoundaryAndLeadingZeros]' passed (0.000 seconds).
+Test Case '-[SecretVaultCoreTests.TOTPTests testRejectsBadParameters]' started.
+Test Case '-[SecretVaultCoreTests.TOTPTests testRejectsBadParameters]' passed (0.000 seconds).
+Test Case '-[SecretVaultCoreTests.TOTPTests testRFC6238Vectors]' started.
+Test Case '-[SecretVaultCoreTests.TOTPTests testRFC6238Vectors]' passed (0.000 seconds).
+Test Suite 'TOTPTests' passed at 2026-12-15 18:53:12.700.
+	 Executed 5 tests, with 0 failures (0 unexpected) in 0.001 (0.001) seconds
+Test Suite 'VaultEngineTests' started at 2026-12-15 18:53:12.700.
+Test Case '-[SecretVaultCoreTests.VaultEngineTests testBackupFreshness]' started.
+Test Case '-[SecretVaultCoreTests.VaultEngineTests testBackupFreshness]' passed (0.003 seconds).
+Test Case '-[SecretVaultCoreTests.VaultEngineTests testBindingInvalidationLeadsToRecovery]' started.
+Test Case '-[SecretVaultCoreTests.VaultEngineTests testBindingInvalidationLeadsToRecovery]' passed (0.003 seconds).
+Test Case '-[SecretVaultCoreTests.VaultEngineTests testCancelAndFailureFailClosed]' started.
+Test Case '-[SecretVaultCoreTests.VaultEngineTests testCancelAndFailureFailClosed]' passed (0.001 seconds).
+Test Case '-[SecretVaultCoreTests.VaultEngineTests testCreateFailureRemovesKey]' started.
+Test Case '-[SecretVaultCoreTests.VaultEngineTests testCreateFailureRemovesKey]' passed (0.001 seconds).
+Test Case '-[SecretVaultCoreTests.VaultEngineTests testCreateUnlockLockRelock]' started.
+Test Case '-[SecretVaultCoreTests.VaultEngineTests testCreateUnlockLockRelock]' passed (0.001 seconds).
+Test Case '-[SecretVaultCoreTests.VaultEngineTests testDeletingAlwaysNeedsAFreshBiometricCheck]' started.
+Test Case '-[SecretVaultCoreTests.VaultEngineTests testDeletingAlwaysNeedsAFreshBiometricCheck]' passed (0.002 seconds).
+Test Case '-[SecretVaultCoreTests.VaultEngineTests testDestroyVault]' started.
+Test Case '-[SecretVaultCoreTests.VaultEngineTests testDestroyVault]' passed (0.001 seconds).
+Test Case '-[SecretVaultCoreTests.VaultEngineTests testDiagnosticsAlwaysNeedAFreshBiometricCheck]' started.
+Test Case '-[SecretVaultCoreTests.VaultEngineTests testDiagnosticsAlwaysNeedAFreshBiometricCheck]' passed (0.001 seconds).
+Test Case '-[SecretVaultCoreTests.VaultEngineTests testEditBumpsRevisionAndKeepsCreation]' started.
+Test Case '-[SecretVaultCoreTests.VaultEngineTests testEditBumpsRevisionAndKeepsCreation]' passed (0.001 seconds).
+Test Case '-[SecretVaultCoreTests.VaultEngineTests testEveryEditNeedsAFreshBiometricCheck]' started.
+Test Case '-[SecretVaultCoreTests.VaultEngineTests testEveryEditNeedsAFreshBiometricCheck]' passed (0.002 seconds).
+Test Case '-[SecretVaultCoreTests.VaultEngineTests testExportRequiresThisVaultsPhrase]' started.
+Test Case '-[SecretVaultCoreTests.VaultEngineTests testExportRequiresThisVaultsPhrase]' passed (0.001 seconds).
+Test Case '-[SecretVaultCoreTests.VaultEngineTests testImportMergeIsAtomicAndVerified]' started.
+Test Case '-[SecretVaultCoreTests.VaultEngineTests testImportMergeIsAtomicAndVerified]' passed (0.003 seconds).
+Test Case '-[SecretVaultCoreTests.VaultEngineTests testIntegrityFailureState]' started.
+Test Case '-[SecretVaultCoreTests.VaultEngineTests testIntegrityFailureState]' passed (0.001 seconds).
+Test Case '-[SecretVaultCoreTests.VaultEngineTests testKeyRotation]' started.
+Test Case '-[SecretVaultCoreTests.VaultEngineTests testKeyRotation]' passed (0.002 seconds).
+Test Case '-[SecretVaultCoreTests.VaultEngineTests testKeyRotationKeepsTheRelinkWorking]' started.
+Test Case '-[SecretVaultCoreTests.VaultEngineTests testKeyRotationKeepsTheRelinkWorking]' passed (0.003 seconds).
+Test Case '-[SecretVaultCoreTests.VaultEngineTests testNewVaultsCanBeRelinkedWithThePhraseAfterAFingerprintChange]' started.
+Test Case '-[SecretVaultCoreTests.VaultEngineTests testNewVaultsCanBeRelinkedWithThePhraseAfterAFingerprintChange]' passed (0.003 seconds).
+Test Case '-[SecretVaultCoreTests.VaultEngineTests testOlderVaultsTurnTheRelinkOnWithTheirOwnPhrase]' started.
+Test Case '-[SecretVaultCoreTests.VaultEngineTests testOlderVaultsTurnTheRelinkOnWithTheirOwnPhrase]' passed (0.002 seconds).
+Test Case '-[SecretVaultCoreTests.VaultEngineTests testReauthorizationUsesKeyStore]' started.
+Test Case '-[SecretVaultCoreTests.VaultEngineTests testReauthorizationUsesKeyStore]' passed (0.001 seconds).
+Test Case '-[SecretVaultCoreTests.VaultEngineTests testRecoveryDrill]' started.
+Test Case '-[SecretVaultCoreTests.VaultEngineTests testRecoveryDrill]' passed (0.002 seconds).
+Test Case '-[SecretVaultCoreTests.VaultEngineTests testRestoreRefusedWhileVaultUsable]' started.
+Test Case '-[SecretVaultCoreTests.VaultEngineTests testRestoreRefusedWhileVaultUsable]' passed (0.001 seconds).
+Test Case '-[SecretVaultCoreTests.VaultEngineTests testSearchCoversMetadataNotSecrets]' started.
+Test Case '-[SecretVaultCoreTests.VaultEngineTests testSearchCoversMetadataNotSecrets]' passed (0.001 seconds).
+Test Case '-[SecretVaultCoreTests.VaultEngineTests testTamperedRelinkSectionIsAnIntegrityError]' started.
+Test Case '-[SecretVaultCoreTests.VaultEngineTests testTamperedRelinkSectionIsAnIntegrityError]' passed (0.002 seconds).
+Test Case '-[SecretVaultCoreTests.VaultEngineTests testTrashLifecycleAndExpiry]' started.
+Test Case '-[SecretVaultCoreTests.VaultEngineTests testTrashLifecycleAndExpiry]' passed (0.003 seconds).
+Test Case '-[SecretVaultCoreTests.VaultEngineTests testWrongPhrasesAreSlowedDown]' started.
+Test Case '-[SecretVaultCoreTests.VaultEngineTests testWrongPhrasesAreSlowedDown]' passed (0.003 seconds).
+Test Suite 'VaultEngineTests' passed at 2026-12-15 18:53:12.741.
+	 Executed 24 tests, with 0 failures (0 unexpected) in 0.041 (0.041) seconds
+Test Suite 'SecretVaultCoreTests.xctest' passed at 2026-12-15 18:53:12.741.
+	 Executed 77 tests, with 0 failures (0 unexpected) in 1.232 (1.235) seconds
+Test Suite 'All tests' passed at 2026-12-15 18:53:12.741.
+	 Executed 77 tests, with 0 failures (0 unexpected) in 1.232 (1.236) seconds
+SV-FUZZ backup iterations=3000 reachedKeyDerivationAndDecryption=500
+SV-FUZZ cbor iterations=20000 acceptedAsCanonical=1271
+SV-BENCH argon2id-profile1 runs=7 min_ms=69.5 median_ms=69.9 max_ms=74.2
+Test Suite 'All tests' started at 2026-12-15 18:53:12.834.
+Test Suite 'SecretVaultAppleTests.xctest' started at 2026-12-15 18:53:12.835.
+Test Suite 'PlatformTests' started at 2026-12-15 18:53:12.835.
+Test Case '-[SecretVaultAppleTests.PlatformTests testBackupExclusion]' started.
+Test Case '-[SecretVaultAppleTests.PlatformTests testBackupExclusion]' passed (0.002 seconds).
+Test Case '-[SecretVaultAppleTests.PlatformTests testClipboardAutoClear]' started.
+Test Case '-[SecretVaultAppleTests.PlatformTests testClipboardAutoClear]' passed (1.613 seconds).
+Test Case '-[SecretVaultAppleTests.PlatformTests testClipboardClearsOnlyOwnContent]' started.
+Test Case '-[SecretVaultAppleTests.PlatformTests testClipboardClearsOnlyOwnContent]' passed (0.009 seconds).
+Test Case '-[SecretVaultAppleTests.PlatformTests testKeychainQueryShape]' started.
+Test Case '-[SecretVaultAppleTests.PlatformTests testKeychainQueryShape]' passed (0.001 seconds).
+Test Case '-[SecretVaultAppleTests.PlatformTests testKeychainStatusMapping]' started.
+Test Case '-[SecretVaultAppleTests.PlatformTests testKeychainStatusMapping]' passed (0.000 seconds).
+Test Suite 'PlatformTests' passed at 2026-12-15 18:53:14.462.
+	 Executed 5 tests, with 0 failures (0 unexpected) in 1.626 (1.627) seconds
+Test Suite 'SecretVaultAppleTests.xctest' passed at 2026-12-15 18:53:14.462.
+	 Executed 5 tests, with 0 failures (0 unexpected) in 1.626 (1.627) seconds
+Test Suite 'All tests' passed at 2026-12-15 18:53:14.462.
+	 Executed 5 tests, with 0 failures (0 unexpected) in 1.626 (1.628) seconds
+◇ Test run started.
+↳ Testing Library Version: 2403
+↳ Target Platform: arm64e-apple-macos14.0
+✔ Test run with 0 tests in 0 suites passed after 0.001 seconds.
+◇ Test run started.
+↳ Testing Library Version: 2403
+↳ Target Platform: arm64e-apple-macos14.0
+✔ Test run with 0 tests in 0 suites passed after 0.001 seconds.
+=== EXIT 0 Tue 15 Dec 2026 19:53:14 CST

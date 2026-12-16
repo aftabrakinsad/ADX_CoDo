@@ -21,6 +21,20 @@ struct AboutLegalView: View {
     }
 
     private var content: some View {
+        ScrollViewReader { proxy in
+            form
+                .onAppear {
+                    #if DEBUG
+                    // Demo screen "about-end": open scrolled to the last sections, for layout review.
+                    if model.demo?.screen == "about-end" {
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { proxy.scrollTo("source", anchor: .bottom) }
+                    }
+                    #endif
+                }
+        }
+    }
+
+    private var form: some View {
         Form {
             Section {
                 VStack(alignment: .leading, spacing: 6) {
@@ -30,7 +44,7 @@ struct AboutLegalView: View {
                         Image(systemName: "lock.shield.fill").foregroundStyle(.tint)
                     }
                     Text("Version \(AppInfo.version)").foregroundStyle(.secondary)
-                    Text("An offline vault for passwords, API keys, recovery codes, SSH keys, notes and one-time-code secrets.")
+                    Text("An offline vault for passwords, API keys, recovery codes, SSH keys, notes and 2FA codes.")
                         .font(.callout)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -101,6 +115,7 @@ struct AboutLegalView: View {
             } header: {
                 Text("Source and security")
             }
+            .id("source")
         }
         .formStyle(.grouped)
         .navigationTitle("About & Legal")

@@ -10,7 +10,7 @@ struct DemoConfig {
         "onboarding", "phrase", "verify", "locked", "recovery", "integrity",
         "sidebar", "list", "trash", "detail-password", "detail-totp", "detail-codes", "detail-ssh", "detail-note",
         "editor-password", "editor-totp", "editor-codes", "export", "import", "drill", "settings", "diagnostics",
-        "enable-relink", "developer-tools", "about",
+        "enable-relink", "developer-tools", "about", "about-end",
     ]
 
     let screen: String
@@ -58,7 +58,7 @@ struct DemoConfig {
         case "diagnostics": return .diagnostics
         case "enable-relink": return .enableRelink
         case "developer-tools": return .developerTools
-        case "about": return .about
+        case "about", "about-end": return .about
         default: return nil
         }
     }
