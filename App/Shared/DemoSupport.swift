@@ -111,7 +111,7 @@ enum DemoData {
         try add("totp", .totp, "Google Workspace", tags: ["work", "2fa"],
                 .totp(TOTPParameters(secret: Data("12345678901234567890".utf8)), issuer: "Google", account: "alice.longname@example-company-domain.com"))
         try add("ssh", .sshPrivateKey, "Build server (ed25519)", tags: ["dev"],
-                .sshPrivateKey(keyText: "-----BEGIN EXAMPLE SSH KEY (SYNTHETIC, NOT A REAL KEY)-----\n" + (0..<8).map { _ in "c3ludGhldGljLWtleS1tYXRlcmlhbC1ub3QtcmVhbC1qdXN0LWZvci1sYXlvdXQ=" }.joined(separator: "\n") + "\n-----END OPENSSH PRIVATE KEY-----\n",
+                .sshPrivateKey(keyText: "-----BEGIN EXAMPLE SSH KEY (SYNTHETIC, NOT A REAL KEY)-----\n" + (0..<8).map { _ in "c3ludGhldGljLWtleS1tYXRlcmlhbC1ub3QtcmVhbC1qdXN0LWZvci1sYXlvdXQ=" }.joined(separator: "\n") + "\n-----END EXAMPLE SSH KEY-----\n",
                                publicKey: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAISyntheticPublicKeyForLayoutTestingOnly build@example"))
         try add("note", .secureNote, "Wi-Fi and router notes",
                 .secureNote(content: "Network: Example-Home-5G\nPassword: synthetic-wifi-pass\n\nRouter admin is at 192.168.1.1. Firmware updated Nov 2026.\nGuest network disabled."))
