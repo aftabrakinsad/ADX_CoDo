@@ -4,6 +4,13 @@ Notable changes to Secret Vault. Versions follow [semantic versioning](https://s
 version starts with 0, any release may change behaviour. Each release has dated test evidence in
 [docs/testing/evidence](docs/testing/evidence/README.md).
 
+## [0.4.1] - 2026-12-15
+
+### Changed
+- The GitHub repository was renamed from `ADX_CoDo` to `secret_vault`. The links on the About & Legal page,
+  in the policies and in the docs now use the new address (old links keep redirecting).
+- Python bytecode cache removed from the repository and ignored.
+
 ## [0.4.0] - 2026-12-15
 
 First public release (source only, marked pre-release).
@@ -50,7 +57,8 @@ Covers the 0.3.0 to 0.3.4 development builds.
   independent Python reference implementation.
 - App icon, and a Release install script that verifies the sandbox, hardened runtime and entitlements.
 
-[0.4.0]: https://github.com/aftabrakinsad/ADX_CoDo/releases/tag/v0.4.0
-[0.3.4]: https://github.com/aftabrakinsad/ADX_CoDo/commit/634c026
-[0.2.0]: https://github.com/aftabrakinsad/ADX_CoDo/commit/390634e
-[0.1.0]: https://github.com/aftabrakinsad/ADX_CoDo/commit/09bc506
+[0.4.1]: https://github.com/aftabrakinsad/secret_vault/compare/v0.4.0...master
+[0.4.0]: https://github.com/aftabrakinsad/secret_vault/releases/tag/v0.4.0
+[0.3.4]: https://github.com/aftabrakinsad/secret_vault/commit/634c026
+[0.2.0]: https://github.com/aftabrakinsad/secret_vault/commit/390634e
+[0.1.0]: https://github.com/aftabrakinsad/secret_vault/commit/09bc506

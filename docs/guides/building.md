@@ -20,7 +20,8 @@ first build with `-allowProvisioningUpdates`).
 ## 1. Run the automated tests
 
 ```bash
-cd ADX_CoDo
+git clone https://github.com/aftabrakinsad/secret_vault.git
+cd secret_vault
 swift test
 ```
 
