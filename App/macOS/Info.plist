@@ -27,7 +27,7 @@
 	<key>LSMinimumSystemVersion</key>
 	<string>$(MACOSX_DEPLOYMENT_TARGET)</string>
 	<key>NSHumanReadableCopyright</key>
-	<string>Personal use. Copyright © 2026 Rakin Sad Aftab.</string>
+	<string>Copyright © 2026 Rakin S. Aftab. MIT License.</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>Secret Vault uses Face ID to unlock your encrypted vault.</string>
 	<key>UTExportedTypeDeclarations</key>

@@ -25,6 +25,7 @@ struct MainView: View {
                     case .drill: DrillSheet()
                     case .diagnostics: DiagnosticsSheet()
                     case .enableRelink: EnableRelinkSheet()
+                    case .about: AboutLegalView(standalone: true)
                     case .developerTools:
                         #if os(macOS)
                         DeveloperToolsSheet()

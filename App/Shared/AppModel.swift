@@ -17,7 +17,7 @@ enum SidebarFilter: Hashable {
 
 enum ActiveSheet: Identifiable {
     case edit(VaultRecord, isNew: Bool)
-    case export, importBackup, settings, drill, diagnostics, enableRelink, developerTools
+    case export, importBackup, settings, drill, diagnostics, enableRelink, developerTools, about
 
     var id: String {
         switch self {
@@ -29,6 +29,7 @@ enum ActiveSheet: Identifiable {
         case .diagnostics: return "diagnostics"
         case .enableRelink: return "enable-relink"
         case .developerTools: return "developer-tools"
+        case .about: return "about"
         }
     }
 }

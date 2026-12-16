@@ -55,6 +55,7 @@ struct OnboardingView: View {
     @State private var positions: [Int] = []
     @State private var answers: [Int: String] = [:]
     @State private var showRestore = false
+    @State private var showAbout = false
     @State private var didApplyDemo = false
     @ScaledMetric(relativeTo: .title3) private var wordCellMin: CGFloat = 150
     private let signing = SigningInfo.current()
@@ -70,6 +71,7 @@ struct OnboardingView: View {
             }
         }
         .sheet(isPresented: $showRestore) { RestoreSheet().environmentObject(model) }
+        .sheet(isPresented: $showAbout) { AboutLegalView(standalone: true).environmentObject(model) }
         .onAppear(perform: applyDemo)
     }
 
@@ -129,6 +131,9 @@ struct OnboardingView: View {
                 .buttonStyle(.borderedProminent)
                 .disabled(!canCreate)
             }
+            Button("Privacy, licence and credits") { showAbout = true }
+                .buttonStyle(.borderless)
+                .font(.callout)
         }
     }
 
