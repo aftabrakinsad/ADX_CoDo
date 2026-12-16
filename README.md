@@ -80,8 +80,13 @@ Full instructions: [docs/guides/building.md](docs/guides/building.md). Using it:
 * [Feature specifications](docs/features/README.md) (30)
 * [Test plan and traceability](docs/testing/test-plan.md) · [Mac hardware acceptance](docs/testing/mac-poc-acceptance.md) · [Release checklist](docs/guides/release-checklist.md)
 
-* [Changelog](CHANGELOG.md) · [Privacy policy](PRIVACY.md) · [Security policy](SECURITY.md) ·
+* [Changelog](CHANGELOG.md) · [Privacy policy](PRIVACY.md) · [Security policy](SECURITY.md) · [Contributing](CONTRIBUTING.md) ·
   [Publishing a release](docs/guides/publishing.md)
+
+## Contributing and support
+
+Bug reports, testing on your devices, security review and docs fixes are all welcome. See
+[CONTRIBUTING.md](CONTRIBUTING.md). Security problems go to a private report ([SECURITY.md](SECURITY.md)).
 
 ## Third-party material
 

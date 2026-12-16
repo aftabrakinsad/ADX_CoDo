@@ -4,6 +4,12 @@ Notable changes to Secret Vault. Versions follow [semantic versioning](https://s
 version starts with 0, any release may change behaviour. Each release has dated test evidence in
 [docs/testing/evidence](docs/testing/evidence/README.md).
 
+## [Unreleased]
+
+### Added
+- Contribution guide (`CONTRIBUTING.md`), issue forms for bugs and feature requests, and a pull-request
+  checklist.
+
 ## [0.4.1] - 2026-12-15
 
 ### Changed
