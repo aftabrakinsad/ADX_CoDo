@@ -19,8 +19,12 @@ struct PhraseField: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 8) {
                 Group {
-                    if show { TextField(prompt, text: $text) } else { SecureField(prompt, text: $text) }
+                    // The prompt is a placeholder, not a label: in a Mac form a label would take
+                    // half the row and squeeze the field.
+                    if show { TextField(prompt, text: $text, prompt: Text(prompt)) }
+                    else { SecureField(prompt, text: $text, prompt: Text(prompt)) }
                 }
+                .labelsHidden()
                 .font(.system(.body, design: .monospaced))
                 .secretTextInput()
                 .frame(maxWidth: .infinity)
