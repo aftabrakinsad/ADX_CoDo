@@ -13,6 +13,7 @@ TEAM="${ARGS[1]:-${SV_TEAM_ID:-}}"
 [[ -n "$TEAM" ]] || { echo "Give your 10-character Apple Team ID: zsh scripts/install-release.sh ABCDE12345"; exit 1; }
 command -v xcodegen >/dev/null || { echo "Installing XcodeGen with Homebrew…"; brew install xcodegen; }
 
+mkdir -p "$ROOT/.build"   # a fresh clone or a release download has no build folder yet
 cd "$ROOT/App"
 SV_TEAM_ID="$TEAM" xcodegen generate --quiet
 echo "Building Release (team $TEAM)…"

@@ -10,6 +10,10 @@ version starts with 0, any release may change behaviour. Each release has dated 
 - Contribution guide (`CONTRIBUTING.md`), issue forms for bugs and feature requests, and a pull-request
   checklist.
 
+### Fixed
+- `scripts/install-release.sh` failed in a fresh clone or an unpacked release download ("no such file or
+  directory: .build/release-build.log"), because the build folder didn't exist yet.
+
 ## [0.4.1] - 2026-12-15
 
 ### Changed
