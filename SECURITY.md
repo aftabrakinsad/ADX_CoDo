@@ -16,7 +16,7 @@ welcomed.
 **Please don't open a public issue for a security problem.**
 
 Report it privately through GitHub: go to the repository's **Security** tab, then **Report a
-vulnerability** ([direct link](https://github.com/aftabrakinsad/ADX_CoDo/security/advisories/new)).
+vulnerability** ([direct link](https://github.com/aftabrakinsad/secret_vault/security/advisories/new)).
 Only the maintainer can see the report.
 
 Please include:

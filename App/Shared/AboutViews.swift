@@ -151,9 +151,9 @@ enum AppInfo {
         return "\(short) (\(build))"
     }
     static let copyright = "© 2026 Rakin S. Aftab"
-    static let repositoryURL = URL(string: "https://github.com/aftabrakinsad/ADX_CoDo")!
-    static let privacyURL = URL(string: "https://github.com/aftabrakinsad/ADX_CoDo/blob/master/PRIVACY.md")!
-    static let securityURL = URL(string: "https://github.com/aftabrakinsad/ADX_CoDo/blob/master/SECURITY.md")!
+    static let repositoryURL = URL(string: "https://github.com/aftabrakinsad/secret_vault")!
+    static let privacyURL = URL(string: "https://github.com/aftabrakinsad/secret_vault/blob/master/PRIVACY.md")!
+    static let securityURL = URL(string: "https://github.com/aftabrakinsad/secret_vault/blob/master/SECURITY.md")!
 }
 
 enum LegalText {

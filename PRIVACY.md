@@ -72,5 +72,5 @@ would be called out in the [changelog](CHANGELOG.md). The current answer is: not
 
 ## Contact
 
-Questions: open an issue at <https://github.com/aftabrakinsad/ADX_CoDo/issues>. Security problems: please
+Questions: open an issue at <https://github.com/aftabrakinsad/secret_vault/issues>. Security problems: please
 follow [SECURITY.md](SECURITY.md) instead of opening a public issue.

@@ -59,3 +59,7 @@ DerivedData/
 
 # Test evidence logs are part of the record (no secrets; paths and Apple ID masked)
 !docs/testing/evidence/**/*.log
+
+# Python bytecode
+__pycache__/
+*.pyc
